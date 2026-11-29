@@ -28,13 +28,14 @@ const meta = [
 // league-high PF, and the PF value. Same data as the curve showed.
 const pfs = d.standings.map((t) => parseFloat(t.pf));
 const maxPf = Math.max(...pfs), minPf = Math.min(...pfs);
+const pfRank = (t) => 1 + d.standings.filter((o) => parseFloat(o.pf) > parseFloat(t.pf)).length;
 const rung = (t) => {
   const me = t.team === m.me.name;
   // Min-max scale (Matt, Nov 29 2026): the lowest-PF team's bar is empty and the
   // highest-PF team's is full, so the spread reads at a glance. (Was: pf / league
   // high, which left every bar 70%+ full and showed almost no separation.)
   const pct = maxPf > minPf ? Math.round(((parseFloat(t.pf) - minPf) / (maxPf - minPf)) * 1000) / 10 : 100;
-  return `<div class="ff-rung${me ? " me" : ""}"><span class="ff-place">${esc(t.place)}</span><span class="ff-name">${esc(t.team)}</span><span class="ff-rec">${esc(t.record)}</span><span class="ff-bar"><i style="width:${pct}%"></i></span><span class="ff-pf">${esc(t.pf)}</span></div>`;
+  return `<div class="ff-rung${me ? " me" : ""}"><span class="ff-place">${esc(t.place)}</span><span class="ff-name">${esc(t.team)}</span><span class="ff-rec">${esc(t.record)}</span><span class="ff-bar"><i style="width:${pct}%"></i></span><span class="ff-pf">${esc(t.pf)} <span class="ff-pfr">(${pfRank(t)})</span></span></div>`;
 };
 const half = Math.ceil(d.standings.length / 2);
 const ladder = `<div class="ff-lad-h">Standings · bars scaled from lowest to highest points for</div><div class="ff-ladder"><div class="ff-lcol">${d.standings.slice(0, half).map(rung).join("")}</div><div class="ff-lcol">${d.standings.slice(half).map(rung).join("")}</div></div>`;
