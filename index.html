@@ -1187,6 +1187,7 @@ loadNews(); setInterval(loadNews, 600000);
     return L.divIcon({className:"air-icon", iconSize:[22,22], iconAnchor:[11,11],
       html:'<div style="transform:rotate('+Math.round(a.track||0)+'deg);width:22px;height:22px">'+PLANE+'</div>'});
   }
+  var AIRLINES={AAL:"American Airlines",UAL:"United Airlines",DAL:"Delta Air Lines",SWA:"Southwest Airlines",JBU:"JetBlue",FFT:"Frontier Airlines",ASA:"Alaska Airlines",NKS:"Spirit Airlines",HAL:"Hawaiian Airlines",AAY:"Allegiant Air",MXY:"Breeze Airways",BAW:"British Airways",VIR:"Virgin Atlantic",DLH:"Lufthansa",AFR:"Air France",KLM:"KLM Royal Dutch Airlines",ACA:"Air Canada",JZA:"Air Canada Jazz",WJA:"WestJet",QXE:"Horizon Air",FDX:"FedEx Express",UPS:"UPS Airlines",GTI:"Atlas Air",EDV:"Endeavor Air",SKW:"SkyWest Airlines",RPA:"Republic Airways",ENY:"Envoy Air",JIA:"PSA Airlines",PDT:"Piedmont Airlines",GJS:"GoJet Airlines",ASH:"Mesa Airlines",ETD:"Etihad Airways",QTR:"Qatar Airways",UAE:"Emirates",THY:"Turkish Airlines",IBE:"Iberia",AMX:"Aeroméxico",TAP:"TAP Air Portugal",SWR:"Swiss",AUA:"Austrian Airlines",SAS:"Scandinavian Airlines",FIN:"Finnair",EIN:"Aer Lingus",LOT:"LOT Polish Airlines",KAL:"Korean Air",ANA:"ANA",JAL:"Japan Airlines",CPA:"Cathay Pacific",SIA:"Singapore Airlines",ETH:"Ethiopian Airlines",ELY:"El Al",QFA:"Qantas",ANZ:"Air New Zealand",CMP:"Copa Airlines",AVA:"Avianca",LAN:"LATAM Airlines",CSN:"China Southern",CCA:"Air China",CES:"China Eastern",EVA:"EVA Air",CAL:"China Airlines"};
   function popFor(a){
     var cs=(a.flight||"").trim()||a.hex||"—";
     var alt=(a.alt_baro==="ground")? "On ground" : (a.alt_baro!=null? Math.round(a.alt_baro).toLocaleString("en-US")+" ft" : "—");
@@ -1194,15 +1195,23 @@ loadNews(); setInterval(loadNews, 600000);
     var typ=esc(a.t||"")+(a.desc? " · "+esc(a.desc) : "");
     var ex=extras[a.hex], h="";
     if(ex && ex.photo) h+='<a href="'+esc(ex.photo.link)+'" target="_blank" rel="noopener"><img class="air-photo" src="'+esc(ex.photo.src)+'" alt="Aircraft photo"></a><div class="air-credit">Photo: '+esc(ex.photo.by||"unknown")+' · '+esc(ex.photo.srcName)+'</div>';
-    h+='<b>'+esc(cs)+'</b>'+(a.r? " · "+esc(a.r):"");
-    if(ex && ex.op) h+='<div class="air-op">'+esc(ex.op)+(ex.typeFull? " · "+esc(ex.typeFull):"")+'</div>';
-    else if(typ) h+='<div class="air-op">'+typ+'</div>';
+    var cm=/^([A-Z]{3})(\d{1,4}[A-Z]?)$/.exec(cs);
+    if(cm && AIRLINES[cm[1]]){
+      h+='<b>'+esc(AIRLINES[cm[1]]+" "+cm[2])+'</b>';
+      h+='<div class="air-op">'+esc(cs)+(a.r? " · "+esc(a.r):"")+'</div>';
+      var tfHtml=(ex && ex.typeFull)? esc(ex.typeFull) : typ;
+      if(tfHtml) h+='<div class="air-op">'+tfHtml+'</div>';
+    } else {
+      h+='<b>'+esc(cs)+'</b>'+(a.r? " · "+esc(a.r):"");
+      if(ex && ex.op) h+='<div class="air-op">'+esc(ex.op)+(ex.typeFull? " · "+esc(ex.typeFull):"")+'</div>';
+      else if(typ) h+='<div class="air-op">'+typ+'</div>';
+    }
     if(ex && ex.route){
       var codes=ex.route.names.map(function(n){ return n.iata; }).join(" → ");
       var names=ex.route.names.map(function(n){ return n.name; }).filter(Boolean).join(" → ");
       h+='<div class="air-route"><b>'+esc(codes)+'</b>'+(names? '<span>'+esc(names)+'</span>':"")+'</div>';
     }
-    h+='<div>Alt '+alt+' · Speed '+spd+'<br>Heading '+Math.round(a.track||0)+'&deg;</div>';
+    h+='<div>Alt '+alt+' · Speed '+spd+'</div>';
     if(ex && ex.state==="loading") h+='<div class="air-x">Loading photo &amp; route…</div>';
     return '<div class="air-pop">'+h+'</div>';
   }
