@@ -1494,8 +1494,18 @@ loadNews(); setInterval(loadNews, 600000);
     }
     return null;
   }
-  // On approach (low and descending) the destination is unambiguous from the
-  // track alone: the airport it is descending toward, ahead of the nose.
+  function xtrackNm(pos, dep, arr){
+    var total=havNm(dep.lat, dep.lon, arr.lat, arr.lon);
+    if(total<1) return 1e9;
+    var dD=havNm(dep.lat, dep.lon, pos[0], pos[1]), dA=havNm(pos[0], pos[1], arr.lat, arr.lon);
+    var along=(dD*dD - dA*dA + total*total)/(2*total);
+    return Math.sqrt(Math.max(0, dD*dD - along*along));
+  }
+  // Derive the destination from the track itself when no candidate route
+  // departs from where this flight took off. Conservative by design: it
+  // abstains unless the track genuinely separates one destination from the
+  // rest (e.g. a descent aimed at one metro airport). On final approach the
+  // answer is unambiguous: the airport it is descending toward.
   function deriveDest(a, depAp){
     if(!AIRPORTS || !AIRPORTS.length || !depAp) return null;
     var pos=projected(a, Date.now());
@@ -1508,6 +1518,26 @@ loadNews(); setInterval(loadNews, 600000);
         if(angDiff(a.track, bearingDeg(pos[0], pos[1], e.lat, e.lon))<=40 && d<bd){ bd=d; best=e; } }
       if(best) return dsAp(best);
     }
+    if(havNm(depAp.lat, depAp.lon, pos[0], pos[1])<150) return null;
+    var scored=[];
+    for(i=0;i<AIRPORTS.length;i++){ e=AIRPORTS[i];
+      if(!PLACES[e.iata] || e.iata===depAp.iata) continue;
+      var cand={iata:e.iata, name:e.name, place:"", lat:e.lat, lon:e.lon};
+      var total=havNm(depAp.lat, depAp.lon, cand.lat, cand.lon);
+      if(total<60 || total>4500) continue;
+      if(!routeOk(a, depAp, cand, false)) continue;
+      var dA=havNm(pos[0], pos[1], cand.lat, cand.lon);
+      if(dA<Math.max(50, alt/1000*2.5)) continue;
+      if(vr<=-500 && alt<=24000 && dA>280) continue;
+      if(vr>=500 && alt<=20000 && dA<180) continue;
+      var xt=xtrackNm(pos, depAp, cand);
+      var hd=(a.track!=null)? angDiff(a.track, bearingDeg(pos[0], pos[1], cand.lat, cand.lon)) : 99;
+      scored.push({e:e, xt:xt, score:xt+2*hd});
+    }
+    if(!scored.length) return null;
+    scored.sort(function(x, y){ return x.score-y.score; });
+    if(scored.length===1) return dsAp(scored[0].e);
+    if(scored[0].xt<=60 && scored[0].score<=0.6*scored[1].score) return dsAp(scored[0].e);
     return null;
   }
   function rsAp(o){
@@ -1515,19 +1545,15 @@ loadNews(); setInterval(loadNews, 600000);
     if(!place) place=(o.countryiso2==="US")? (o.location||"") : ((o.location||"")+(COUNTRIES[o.countryiso2]? ", "+COUNTRIES[o.countryiso2] : ""));
     return {iata:o.iata||"", name:o.name||"", place:place, lat:o.lat, lon:o.lon};
   }
-  // The ADS-B community's route service (what the tar1090 maps use): given
-  // the callsign AND where the plane is, it returns the route of the leg
-  // actually being flown. Returns candidate pairs (consecutive legs).
-  function routesetPairs(a){
+  // The community route database published as static files (the same data
+  // the routeset service serves, one JSON per callsign, open CORS): given a
+  // callsign it returns the route that flight number is operating. Returns
+  // candidate pairs (consecutive legs, for multi-leg routings).
+  function standingPairs(a){
     var cs=(a.flight||"").trim();
-    if(!cs) return Promise.resolve([]);
-    return fetch("https://api.adsb.lol/api/0/routeset", {method:"POST", headers:{"Content-Type":"application/json", "Accept":"application/json"}, body:JSON.stringify({planes:[{callsign:cs, lat:a.lat, lng:a.lon}]})})
-      .then(function(r){ return r.text(); })
-      .then(function(txt){
-        var arr; try{ arr=JSON.parse(txt); }catch(e){ return []; }
-        if(!Array.isArray(arr)) return [];
-        var ent=null;
-        for(var i=0;i<arr.length;i++){ if(arr[i] && arr[i].callsign===cs){ ent=arr[i]; break; } }
+    if(!cs || cs.length<3) return Promise.resolve([]);
+    return fetchJson("https://vrs-standing-data.adsb.lol/routes/"+cs.slice(0,2)+"/"+encodeURIComponent(cs)+".json")
+      .then(function(ent){
         if(!ent || !Array.isArray(ent._airports) || ent._airports.length<2) return [];
         var aps=ent._airports.map(rsAp), pairs=[];
         for(var j=0;j+1<aps.length;j++) pairs.push([aps[j], aps[j+1]]);
