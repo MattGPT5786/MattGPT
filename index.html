@@ -127,8 +127,6 @@
   .air-search button{background:#4da3ff;color:#06121f;border:none;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer}
   .air-msg{color:#7d8aa0;font-size:12.5px}
   .air-photo{width:100%;border-radius:8px;display:block;margin-bottom:6px}
-  .air-credit{font-size:10.5px;color:#5b6b82;margin:-2px 0 6px}
-  .air-credit a{color:#5b6b82}
   .air-route{font-size:14px;margin:3px 0 1px}
   .air-route span{display:block;font-size:11px;color:#5b6b82;line-height:1.4}
   .air-op{color:#5b6b82;font-size:12px}
@@ -1184,7 +1182,7 @@ loadNews(); setInterval(loadNews, 600000);
   }
   function heliSvg(sz){
     return '<svg viewBox="0 0 24 24" width="'+sz+'" height="'+sz+'">'
-      + '<rect x="1.2" y="10.5" width="21.6" height="1.8" rx="0.9" fill="#ffcc00" stroke="#0a0e14" stroke-width="0.7"/>'
+      + '<rect x="0.8" y="10" width="22.4" height="2.8" rx="1.4" fill="#ffcc00" stroke="#0a0e14" stroke-width="0.8"/>'
       + '<path d="M12 3.8c2.1 0 3.2 1.8 3.2 4.2v2.4c0 1.6-1 2.5-2.1 2.9l.5 4h2.2v1.6h-2.5l-.3 1.3h-2l-.3-1.3H8.2v-1.6h2.2l.5-4c-1.1-.4-2.1-1.3-2.1-2.9V8c0-2.4 1.1-4.2 3.2-4.2z" fill="#ffcc00" stroke="#0a0e14" stroke-width="0.8"/>'
       + '</svg>';
   }
@@ -1207,7 +1205,7 @@ loadNews(); setInterval(loadNews, 600000);
   }
   function iconFor(a){
     var heli=isHeli(a), sz=sizeFor(a);
-    if(heli && sz<17) sz=17; // rotor glyph needs a floor to stay readable
+    if(heli && sz<19) sz=19; // rotor glyph needs a floor to stay readable
     return L.divIcon({className:"air-icon", iconSize:[sz,sz], iconAnchor:[sz/2,sz/2],
       html:'<div style="transform:rotate('+Math.round(a.track||0)+'deg);width:'+sz+'px;height:'+sz+'px">'+(heli? heliSvg(sz) : planeSvg(sz))+'</div>'});
   }
@@ -1218,7 +1216,7 @@ loadNews(); setInterval(loadNews, 600000);
     var spd=(a.gs!=null? Math.round(a.gs)+" kt" : "—");
     var typ=esc(a.t||"")+(a.desc? " · "+esc(a.desc) : "");
     var ex=extras[a.hex], h="";
-    if(ex && ex.photo) h+='<a href="'+esc(ex.photo.link)+'" target="_blank" rel="noopener"><img class="air-photo" src="'+esc(ex.photo.src)+'" alt="Aircraft photo"></a><div class="air-credit">Photo: '+esc(ex.photo.by||"unknown")+' · '+esc(ex.photo.srcName)+'</div>';
+    if(ex && ex.photo) h+='<a href="'+esc(ex.photo.link)+'" target="_blank" rel="noopener"><img class="air-photo" src="'+esc(ex.photo.src)+'" alt="Aircraft photo"></a>';
     var cm=/^([A-Z]{3})(\d{1,4}[A-Z]?)$/.exec(cs);
     if(cm && AIRLINES[cm[1]]){
       h+='<b>'+esc(AIRLINES[cm[1]]+" "+cm[2])+'</b>';
@@ -1232,7 +1230,7 @@ loadNews(); setInterval(loadNews, 600000);
     }
     if(ex && ex.route){
       var codes=ex.route.names.map(function(n){ return n.iata; }).join(" → ");
-      var names=ex.route.names.map(function(n){ return n.name; }).filter(Boolean).join(" → ");
+      var names=ex.route.names.map(function(n){ return n.place; }).filter(Boolean).join(" → ");
       h+='<div class="air-route"><b>'+esc(codes)+'</b>'+(names? '<span>'+esc(names)+'</span>':"")+'</div>';
       var depAp=ex.route.names[0], arrAp=ex.route.names[1];
       if(depAp && arrAp && depAp.lat!=null && arrAp.lat!=null && a.gs>50 && a.alt_baro!=="ground"){
@@ -1366,12 +1364,61 @@ loadNews(); setInterval(loadNews, 600000);
       return (d && Array.isArray(d.ac))? d.ac : [];
     }).catch(function(){ return []; });
   }
+  var PLACES={"JFK":"New York, NY","LGA":"New York, NY","EWR":"Newark, NJ","PHL":"Philadelphia, PA","PIT":"Pittsburgh, PA","BWI":"Baltimore, MD","DCA":"Washington, DC","IAD":"Washington, DC","BOS":"Boston, MA","BDL":"Hartford, CT","PVD":"Providence, RI","BUF":"Buffalo, NY","ROC":"Rochester, NY","SYR":"Syracuse, NY","ALB":"Albany, NY","ATL":"Atlanta, GA","CLT":"Charlotte, NC","RDU":"Raleigh, NC","BNA":"Nashville, TN","MEM":"Memphis, TN","SDF":"Louisville, KY","CVG":"Cincinnati, OH","CMH":"Columbus, OH","CLE":"Cleveland, OH","DAY":"Dayton, OH","IND":"Indianapolis, IN","DTW":"Detroit, MI","GRR":"Grand Rapids, MI","ORD":"Chicago, IL","MDW":"Chicago, IL","MSP":"Minneapolis, MN","MKE":"Milwaukee, WI","DSM":"Des Moines, IA","OMA":"Omaha, NE","STL":"St. Louis, MO","MCI":"Kansas City, MO","ICT":"Wichita, KS","OKC":"Oklahoma City, OK","TUL":"Tulsa, OK","DAL":"Dallas, TX","DFW":"Dallas, TX","HOU":"Houston, TX","IAH":"Houston, TX","AUS":"Austin, TX","SAT":"San Antonio, TX","ELP":"El Paso, TX","ABQ":"Albuquerque, NM","TUS":"Tucson, AZ","PHX":"Phoenix, AZ","DEN":"Denver, CO","COS":"Colorado Springs, CO","SLC":"Salt Lake City, UT","BOI":"Boise, ID","LAS":"Las Vegas, NV","RNO":"Reno, NV","SAN":"San Diego, CA","LAX":"Los Angeles, CA","SNA":"Santa Ana, CA","LGB":"Long Beach, CA","BUR":"Burbank, CA","ONT":"Ontario, CA","PSP":"Palm Springs, CA","SFO":"San Francisco, CA","OAK":"Oakland, CA","SJC":"San Jose, CA","SMF":"Sacramento, CA","FAT":"Fresno, CA","PDX":"Portland, OR","SEA":"Seattle, WA","GEG":"Spokane, WA","ANC":"Anchorage, AK","HNL":"Honolulu, HI","OGG":"Kahului, HI","MIA":"Miami, FL","FLL":"Fort Lauderdale, FL","PBI":"West Palm Beach, FL","MCO":"Orlando, FL","TPA":"Tampa, FL","RSW":"Fort Myers, FL","JAX":"Jacksonville, FL","SAV":"Savannah, GA","CHS":"Charleston, SC","MYR":"Myrtle Beach, SC","GSP":"Greenville, SC","AVL":"Asheville, NC","BHM":"Birmingham, AL","HSV":"Huntsville, AL","MSY":"New Orleans, LA","BTR":"Baton Rouge, LA","LIT":"Little Rock, AR","XNA":"Fayetteville, AR","JAN":"Jackson, MS","VPS":"Destin, FL","PNS":"Pensacola, FL","TLH":"Tallahassee, FL","SRQ":"Sarasota, FL","ORF":"Norfolk, VA","RIC":"Richmond, VA","MDT":"Harrisburg, PA","ABE":"Allentown, PA","AVP":"Scranton, PA","SWF":"Newburgh, NY","ISP":"Islip, NY","HPN":"White Plains, NY","TTN":"Trenton, NJ","ACY":"Atlantic City, NJ","LHR":"London, United Kingdom","LGW":"London, United Kingdom","STN":"London, United Kingdom","EDI":"Edinburgh, United Kingdom","GLA":"Glasgow, United Kingdom","MAN":"Manchester, United Kingdom","BHX":"Birmingham, United Kingdom","NCL":"Newcastle, United Kingdom","BFS":"Belfast, United Kingdom","CDG":"Paris, France","ORY":"Paris, France","FRA":"Frankfurt, Germany","MUC":"Munich, Germany","BER":"Berlin, Germany","HAM":"Hamburg, Germany","DUS":"Düsseldorf, Germany","STR":"Stuttgart, Germany","AMS":"Amsterdam, Netherlands","BRU":"Brussels, Belgium","ZRH":"Zurich, Switzerland","GVA":"Geneva, Switzerland","VIE":"Vienna, Austria","MAD":"Madrid, Spain","BCN":"Barcelona, Spain","PMI":"Palma, Spain","AGP":"Málaga, Spain","FCO":"Rome, Italy","MXP":"Milan, Italy","LIN":"Milan, Italy","VCE":"Venice, Italy","NAP":"Naples, Italy","LIS":"Lisbon, Portugal","OPO":"Porto, Portugal","ATH":"Athens, Greece","SKG":"Thessaloniki, Greece","IST":"Istanbul, Türkiye","SAW":"Istanbul, Türkiye","AYT":"Antalya, Türkiye","WAW":"Warsaw, Poland","KRK":"Kraków, Poland","PRG":"Prague, Czechia","BUD":"Budapest, Hungary","CPH":"Copenhagen, Denmark","ARN":"Stockholm, Sweden","GOT":"Gothenburg, Sweden","OSL":"Oslo, Norway","BGO":"Bergen, Norway","HEL":"Helsinki, Finland","KEF":"Reykjavik, Iceland","DUB":"Dublin, Ireland","SNN":"Shannon, Ireland","NRT":"Tokyo, Japan","HND":"Tokyo, Japan","KIX":"Osaka, Japan","NGO":"Nagoya, Japan","FUK":"Fukuoka, Japan","ICN":"Seoul, South Korea","GMP":"Seoul, South Korea","PEK":"Beijing, China","PKX":"Beijing, China","PVG":"Shanghai, China","SHA":"Shanghai, China","CAN":"Guangzhou, China","SZX":"Shenzhen, China","CTU":"Chengdu, China","XIY":"Xi'an, China","HKG":"Hong Kong","TPE":"Taipei, Taiwan","TSA":"Taipei, Taiwan","SIN":"Singapore","BKK":"Bangkok, Thailand","HKT":"Phuket, Thailand","KUL":"Kuala Lumpur, Malaysia","CGK":"Jakarta, Indonesia","DPS":"Bali, Indonesia","MNL":"Manila, Philippines","SGN":"Ho Chi Minh City, Vietnam","HAN":"Hanoi, Vietnam","DEL":"Delhi, India","BOM":"Mumbai, India","BLR":"Bengaluru, India","HYD":"Hyderabad, India","MAA":"Chennai, India","CCU":"Kolkata, India","SYD":"Sydney, Australia","MEL":"Melbourne, Australia","BNE":"Brisbane, Australia","PER":"Perth, Australia","ADL":"Adelaide, Australia","CBR":"Canberra, Australia","AKL":"Auckland, New Zealand","WLG":"Wellington, New Zealand","CHC":"Christchurch, New Zealand","YYZ":"Toronto, Canada","YVR":"Vancouver, Canada","YUL":"Montreal, Canada","YYC":"Calgary, Canada","YOW":"Ottawa, Canada","YEG":"Edmonton, Canada","YHZ":"Halifax, Canada","MEX":"Mexico City, Mexico","CUN":"Cancún, Mexico","GDL":"Guadalajara, Mexico","MTY":"Monterrey, Mexico","TIJ":"Tijuana, Mexico","SJD":"Los Cabos, Mexico","PVR":"Puerto Vallarta, Mexico","PTY":"Panama City, Panama","SJO":"San José, Costa Rica","SAL":"San Salvador, El Salvador","GUA":"Guatemala City, Guatemala","BOG":"Bogotá, Colombia","MDE":"Medellín, Colombia","LIM":"Lima, Peru","SCL":"Santiago, Chile","EZE":"Buenos Aires, Argentina","AEP":"Buenos Aires, Argentina","GRU":"São Paulo, Brazil","GIG":"Rio de Janeiro, Brazil","BSB":"Brasília, Brazil","UIO":"Quito, Ecuador","GYE":"Guayaquil, Ecuador","SJU":"San Juan, Puerto Rico","SDQ":"Santo Domingo, Dominican Republic","PUJ":"Punta Cana, Dominican Republic","NAS":"Nassau, Bahamas","MBJ":"Montego Bay, Jamaica","AUA":"Oranjestad, Aruba","CUR":"Willemstad, Curaçao","JNB":"Johannesburg, South Africa","CPT":"Cape Town, South Africa","CAI":"Cairo, Egypt","HRG":"Hurghada, Egypt","CMN":"Casablanca, Morocco","RAK":"Marrakech, Morocco","TUN":"Tunis, Tunisia","LOS":"Lagos, Nigeria","ACC":"Accra, Ghana","NBO":"Nairobi, Kenya","ADD":"Addis Ababa, Ethiopia","DXB":"Dubai, UAE","AUH":"Abu Dhabi, UAE","SHJ":"Sharjah, UAE","DOH":"Doha, Qatar","BAH":"Bahrain","KWI":"Kuwait City, Kuwait","RUH":"Riyadh, Saudi Arabia","JED":"Jeddah, Saudi Arabia","DMM":"Dammam, Saudi Arabia","MCT":"Muscat, Oman","TLV":"Tel Aviv, Israel","AMM":"Amman, Jordan","BEY":"Beirut, Lebanon"};
+  var STATES={"Alabama":"AL","Alaska":"AK","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","District of Columbia":"DC","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY","Puerto Rico":"PR"};
+  var COUNTRIES={"GB":"United Kingdom","IE":"Ireland","FR":"France","DE":"Germany","NL":"Netherlands","BE":"Belgium","CH":"Switzerland","AT":"Austria","ES":"Spain","IT":"Italy","PT":"Portugal","GR":"Greece","TR":"Türkiye","PL":"Poland","CZ":"Czechia","HU":"Hungary","DK":"Denmark","SE":"Sweden","NO":"Norway","FI":"Finland","IS":"Iceland","JP":"Japan","KR":"South Korea","CN":"China","HK":"Hong Kong","TW":"Taiwan","SG":"Singapore","TH":"Thailand","MY":"Malaysia","ID":"Indonesia","PH":"Philippines","VN":"Vietnam","IN":"India","AU":"Australia","NZ":"New Zealand","CA":"Canada","MX":"Mexico","PA":"Panama","CR":"Costa Rica","CO":"Colombia","PE":"Peru","CL":"Chile","AR":"Argentina","BR":"Brazil","EC":"Ecuador","DO":"Dominican Republic","BS":"Bahamas","JM":"Jamaica","AW":"Aruba","CW":"Curaçao","ZA":"South Africa","EG":"Egypt","MA":"Morocco","TN":"Tunisia","NG":"Nigeria","GH":"Ghana","KE":"Kenya","ET":"Ethiopia","AE":"UAE","QA":"Qatar","BH":"Bahrain","KW":"Kuwait","SA":"Saudi Arabia","OM":"Oman","IL":"Israel","JO":"Jordan","LB":"Lebanon","RO":"Romania","BG":"Bulgaria","HR":"Croatia","RS":"Serbia","SI":"Slovenia","SK":"Slovakia","LT":"Lithuania","LV":"Latvia","EE":"Estonia","LU":"Luxembourg","MT":"Malta","CY":"Cyprus","AL":"Albania","ME":"Montenegro","MK":"North Macedonia","BA":"Bosnia and Herzegovina","MD":"Moldova","GE":"Georgia","AM":"Armenia","AZ":"Azerbaijan","KZ":"Kazakhstan","UZ":"Uzbekistan","PK":"Pakistan","BD":"Bangladesh","LK":"Sri Lanka","NP":"Nepal","MM":"Myanmar","KH":"Cambodia","LA":"Laos","BN":"Brunei","MV":"Maldives","MN":"Mongolia","RU":"Russia","UA":"Ukraine"};
+  function placeFor(d, iata){
+    if(PLACES[iata]) return PLACES[iata];
+    var city=(d.airport||"").replace(/\s+(International\s+)?Airport.*$/i,"").replace(/\s+(Regional|Municipal|Field)$/i,"").trim();
+    if(d.country_code==="US"){
+      var st=STATES[d.region_name]||"";
+      return (city||d.region_name||"")+(st? ", "+st : "");
+    }
+    var ctry=COUNTRIES[d.country_code]||d.country_code||"";
+    return (city||d.region_name||"")+(ctry? ", "+ctry : "");
+  }
   function airportName(code){
     if(airportCache[code]) return Promise.resolve(airportCache[code]);
     return fetchJson("https://hexdb.io/api/v1/airport/icao/"+encodeURIComponent(code)).then(function(d){
-      var v=d? {iata:d.iata||code, name:d.airport||"", lat:d.latitude, lon:d.longitude} : {iata:code, name:"", lat:null, lon:null};
+      var v;
+      if(d){ v={iata:d.iata||code, name:d.airport||"", lat:d.latitude, lon:d.longitude}; v.place=placeFor(d, v.iata); }
+      else v={iata:code, name:"", lat:null, lon:null, place:""};
       airportCache[code]=v; return v;
-    }).catch(function(){ return {iata:code, name:"", lat:null, lon:null}; });
+    }).catch(function(){ return {iata:code, name:"", lat:null, lon:null, place:""}; });
+  }
+  function havNm(la1, lo1, la2, lo2){
+    var p=Math.PI/180, dLa=(la2-la1)*p, dLo=(lo2-lo1)*p;
+    var x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(la1*p)*Math.cos(la2*p)*Math.sin(dLo/2)*Math.sin(dLo/2);
+    return 3440.065*2*Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+  }
+  function bearingDeg(la1, lo1, la2, lo2){
+    var p=Math.PI/180, y=Math.sin((lo2-lo1)*p)*Math.cos(la2*p);
+    var x=Math.cos(la1*p)*Math.sin(la2*p)-Math.sin(la1*p)*Math.cos(la2*p)*Math.cos((lo2-lo1)*p);
+    return (Math.atan2(y, x)*180/Math.PI+360)%360;
+  }
+  function angDiff(x, y){ var d=Math.abs(x-y)%360; return d>180? 360-d : d; }
+  // A route is shown only if it fits the aircraft's CURRENT flight: the plane must
+  // sit near the dep->arr path, between the endpoints, headed toward the arrival.
+  function routeOk(a, dep, arr){
+    if(!dep || !arr || dep.lat==null || arr.lat==null) return false;
+    var pos=projected(a, Date.now());
+    var total=havNm(dep.lat, dep.lon, arr.lat, arr.lon);
+    if(total<40) return false;
+    var dD=havNm(dep.lat, dep.lon, pos.lat, pos.lon), dA=havNm(pos.lat, pos.lon, arr.lat, arr.lon);
+    var along=(dD*dD - dA*dA + total*total)/(2*total);
+    var cross=Math.sqrt(Math.max(0, dD*dD - along*along));
+    if(along < -0.18*total || along > 1.18*total) return false;
+    if(cross > Math.min(200, Math.max(90, total*0.12))) return false;
+    if(dA>120 && a.track!=null && angDiff(a.track, bearingDeg(pos.lat, pos.lon, arr.lat, arr.lon))>65) return false;
+    return true;
+  }
+  function adsbAp(o){
+    var place=PLACES[o.iata_code] || "";
+    if(!place){
+      var muni=o.municipality||"";
+      place=(o.country_iso_name==="US")? muni : (muni+(o.country_name? ", "+o.country_name : ""));
+    }
+    return {iata:o.iata_code||"", name:o.name||"", place:place, lat:o.latitude, lon:o.longitude};
   }
   function photoFrom(d){
     var p=d && d.photos && d.photos[0];
@@ -1393,15 +1440,43 @@ loadNews(); setInterval(loadNews, 600000);
         if(im) ex.photo={src:im.image, link:im.link||"", by:im.photographer||"", srcName:"Airport-Data"};
       }).catch(function(){}); })
     );
-    if(cs) jobs.push(fetchJson("https://hexdb.io/api/v1/route/icao/"+encodeURIComponent(cs)).then(function(d){
-      if(d && d.route && d.route.indexOf("-")>0){
-        var parts=d.route.split("-");
-        return Promise.all(parts.map(airportName)).then(function(names){ ex.route={names:names}; });
+    function hexdbIdent(){
+      return fetchJson("https://hexdb.io/api/v1/aircraft/"+h).then(function(d){
+        if(d){ ex.op=d.RegisteredOwners||null; ex.typeFull=d.Type||null; }
+      }).catch(function(){});
+    }
+    function hexdbRoute(){
+      if(!cs || a.alt_baro==="ground" || (a.gs||0)<30) return Promise.resolve();
+      return fetchJson("https://hexdb.io/api/v1/route/icao/"+encodeURIComponent(cs)).then(function(d){
+        if(d && d.route && d.route.indexOf("-")>0){
+          var parts=d.route.split("-");
+          return Promise.all(parts.map(airportName)).then(function(names){
+            if(routeOk(a, names[0], names[1])) ex.route={names:names};
+            else if(routeOk(a, names[1], names[0])) ex.route={names:[names[1], names[0]]};
+          });
+        }
+      }).catch(function(){});
+    }
+    jobs.push(fetchJson("https://api.adsbdb.com/v0/aircraft/"+h+(cs? "?callsign="+encodeURIComponent(cs) : "")).then(function(d){
+      var r=d && d.response;
+      if(!r) throw new Error("adsbdb empty");
+      if(r.aircraft){
+        ex.op=r.aircraft.registered_owner||null; ex.typeFull=r.aircraft.type||null;
+        if(!ex.photo && r.aircraft.url_photo) ex.photo={src:r.aircraft.url_photo_thumbnail||r.aircraft.url_photo, link:r.aircraft.url_photo, by:"", srcName:"Airport-Data"};
       }
-    }).catch(function(){}));
-    jobs.push(fetchJson("https://hexdb.io/api/v1/aircraft/"+h).then(function(d){
-      if(d){ ex.op=d.RegisteredOwners||null; ex.typeFull=d.Type||null; }
-    }).catch(function(){}));
+      var fr=r.flightroute;
+      if(fr && fr.origin && fr.destination && a.alt_baro!=="ground" && (a.gs||0)>=30){
+        var dep=adsbAp(fr.origin), arr=adsbAp(fr.destination);
+        if(routeOk(a, dep, arr)) ex.route={names:[dep, arr]};
+        else if(routeOk(a, arr, dep)) ex.route={names:[arr, dep]};
+      }
+      var more=[];
+      if(!ex.op && !ex.typeFull) more.push(hexdbIdent());
+      if(!ex.route) more.push(hexdbRoute());
+      return Promise.all(more);
+    }).catch(function(){
+      return Promise.all([hexdbIdent(), hexdbRoute()]);
+    }));
     Promise.all(jobs).then(function(){
       ex.state="done";
       (ex.cbs||[]).forEach(function(f){ if(f) f(); });
