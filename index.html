@@ -1331,20 +1331,26 @@ loadNews(); setInterval(loadNews, 600000);
       airportCache[code]=v; return v;
     }).catch(function(){ return {iata:code, name:""}; });
   }
+  function photoFrom(d){
+    var p=d && d.photos && d.photos[0];
+    if(p && (p.thumbnail_large || p.thumbnail)) return {src:(p.thumbnail_large&&p.thumbnail_large.src)||p.thumbnail.src, link:p.link||"", by:p.photographer||"", srcName:"Planespotters"};
+    return null;
+  }
   function loadExtras(a, cb){
     var h=a.hex, ex=extras[h];
     if(ex && ex.state==="done"){ if(cb) cb(); return; }
     if(ex && ex.state==="loading"){ (ex.cbs=ex.cbs||[]).push(cb); return; }
     ex=extras[h]={state:"loading", cbs:[cb]};
     var cs=(a.flight||"").trim(), jobs=[];
-    if(a.r) jobs.push(fetchJinaJson("https://api.planespotters.net/pub/photos/reg/"+encodeURIComponent(a.r)).then(function(d){
-      var p=d && d.photos && d.photos[0];
-      if(p && (p.thumbnail_large || p.thumbnail)) ex.photo={src:(p.thumbnail_large&&p.thumbnail_large.src)||p.thumbnail.src, link:p.link||"", by:p.photographer||"", srcName:"Planespotters"};
-      if(!ex.photo) return fetchJinaJson("https://www.airport-data.com/api/ac_thumb.json?m="+h+"&n=1").then(function(d2){
+    if(a.r) jobs.push(
+      fetchJson("https://api.planespotters.net/pub/photos/reg/"+encodeURIComponent(a.r))
+      .then(function(d){ ex.photo=photoFrom(d); }).catch(function(){})
+      .then(function(){ if(!ex.photo) return fetchJinaJson("https://api.planespotters.net/pub/photos/reg/"+encodeURIComponent(a.r)).then(function(d){ ex.photo=photoFrom(d); }).catch(function(){}); })
+      .then(function(){ if(!ex.photo) return fetchJinaJson("https://www.airport-data.com/api/ac_thumb.json?m="+h+"&n=1").then(function(d2){
         var im=d2 && d2.data && d2.data[0];
         if(im) ex.photo={src:im.image, link:im.link||"", by:im.photographer||"", srcName:"Airport-Data"};
-      });
-    }).catch(function(){}));
+      }).catch(function(){}); })
+    );
     if(cs) jobs.push(fetchJson("https://hexdb.io/api/v1/route/icao/"+encodeURIComponent(cs)).then(function(d){
       if(d && d.route && d.route.indexOf("-")>0){
         var parts=d.route.split("-");
