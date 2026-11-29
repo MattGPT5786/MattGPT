@@ -1425,6 +1425,167 @@ loadNews(); setInterval(loadNews, 600000);
     if(dA>120 && a.track!=null && angDiff(a.track, bearingDeg(pos[0], pos[1], arr.lat, arr.lon))>(strict? 45 : 65)) return false;
     return true;
   }
+  // --- The plane is the source of truth ---
+  // Candidate routes come from the live sources (routeset flight plans,
+  // adsbdb, hexdb), but the aircraft's OWN recorded track decides which one
+  // is the flight it is on right now: the current flight began where its
+  // track last left the ground, and only a candidate departing from there —
+  // and fitting the live position and heading — is shown. The listed
+  // airports, their places, the route line and the times all follow from
+  // that one matched route.
+  var AIRPORTS=null, AIRPORTS_P=null, TRACE_CACHE={};
+  function loadAirports(){
+    if(AIRPORTS_P) return AIRPORTS_P;
+    AIRPORTS_P=fetch("https://raw.githubusercontent.com/jpatokal/openflights/master/data/airports.dat").then(function(r){ return r.text(); }).then(function(txt){
+      var out=[], lines=txt.split("\n");
+      for(var i=0;i<lines.length;i++){
+        var parts=[], cur="", inq=false, line=lines[i];
+        for(var j=0;j<line.length;j++){ var ch=line[j]; if(ch==="\"") inq=!inq; else if(ch==="," && !inq){ parts.push(cur); cur=""; } else cur+=ch; }
+        parts.push(cur);
+        if(parts.length<8) continue;
+        var iata=parts[4]; if(!iata || iata==="\\N" || iata.length!==3) continue;
+        var lat=parseFloat(parts[6]), lon=parseFloat(parts[7]); if(isNaN(lat) || isNaN(lon)) continue;
+        out.push({iata:iata, lat:lat, lon:lon, name:parts[1], city:parts[2], country:parts[3]});
+      }
+      AIRPORTS=out; return out;
+    }).catch(function(){ AIRPORTS=[]; return []; });
+    return AIRPORTS_P;
+  }
+  function dsAp(e){
+    var place=PLACES[e.iata] || "";
+    if(!place) place=(e.country==="United States")? (e.city||"") : ((e.city||"")+(e.country? ", "+e.country : ""));
+    return {iata:e.iata, name:e.name||"", place:place, lat:e.lat, lon:e.lon};
+  }
+  function nearestAp(lat, lon, maxNm){
+    if(!AIRPORTS) return null;
+    var best=null, bd=1e9;
+    for(var i=0;i<AIRPORTS.length;i++){ var e=AIRPORTS[i], d=havNm(lat, lon, e.lat, e.lon); if(d<bd){ bd=d; best=e; } }
+    return (best && bd<=(maxNm||1e9))? dsAp(best) : null;
+  }
+  function loadTrace(hex){
+    if(TRACE_CACHE[hex]) return TRACE_CACHE[hex];
+    var sub=hex.slice(-2);
+    var p=fetchJinaJson("https://globe.adsb.lol/data/traces/"+sub+"/trace_full_"+hex+".json")
+      .then(function(d){ return (d && d.trace && d.trace.length)? d.trace : null; })
+      .catch(function(){ return null; })
+      .then(function(tr){
+        if(tr) return tr;
+        return fetchJinaJson("https://globe.adsb.lol/data/traces/"+sub+"/trace_recent_"+hex+".json")
+          .then(function(d){ return (d && d.trace)? d.trace : null; }).catch(function(){ return null; });
+      });
+    TRACE_CACHE[hex]=p; return p;
+  }
+  // Where the current flight actually took off, from its own track: walk
+  // back from now to the last ground contact. If coverage missed the ground
+  // samples, fall back to the lowest point of the last climb-out stretch.
+  function flightStartPoint(trace){
+    if(!trace || !trace.length) return null;
+    function isGround(p){ return p[3]==="ground" || (typeof p[3]==="number" && p[3]<=150 && (p[4]||0)<50); }
+    for(var i=trace.length-1;i>=0;i--){ if(isGround(trace[i])) return {lat:trace[i][1], lon:trace[i][2]}; }
+    var last=trace[trace.length-1];
+    if(typeof last[3]==="number" && last[3]>10000){
+      var L=-1;
+      for(var j=trace.length-1;j>=0;j--){ if(typeof trace[j][3]==="number" && trace[j][3]<3500){ L=j; break; } }
+      if(L>=0){
+        var minI=L, minA=trace[L][3];
+        for(var k=L;k>=0 && typeof trace[k][3]==="number" && trace[k][3]<6000;k--){ if(trace[k][3]<minA){ minA=trace[k][3]; minI=k; } }
+        return {lat:trace[minI][1], lon:trace[minI][2]};
+      }
+    }
+    return null;
+  }
+  // On approach (low and descending) the destination is unambiguous from the
+  // track alone: the airport it is descending toward, ahead of the nose.
+  function deriveDest(a, depAp){
+    if(!AIRPORTS || !AIRPORTS.length || !depAp) return null;
+    var pos=projected(a, Date.now());
+    var alt=(typeof a.alt_baro==="number")? a.alt_baro : 0;
+    var vr=a.baro_rate||0, i, e, d;
+    if(alt>0 && alt<14000 && vr<-300 && a.track!=null){
+      var best=null, bd=1e9;
+      for(i=0;i<AIRPORTS.length;i++){ e=AIRPORTS[i]; if(e.iata===depAp.iata) continue;
+        d=havNm(pos[0], pos[1], e.lat, e.lon); if(d>55) continue;
+        if(angDiff(a.track, bearingDeg(pos[0], pos[1], e.lat, e.lon))<=40 && d<bd){ bd=d; best=e; } }
+      if(best) return dsAp(best);
+    }
+    return null;
+  }
+  function rsAp(o){
+    var place=PLACES[o.iata] || "";
+    if(!place) place=(o.countryiso2==="US")? (o.location||"") : ((o.location||"")+(COUNTRIES[o.countryiso2]? ", "+COUNTRIES[o.countryiso2] : ""));
+    return {iata:o.iata||"", name:o.name||"", place:place, lat:o.lat, lon:o.lon};
+  }
+  // The ADS-B community's route service (what the tar1090 maps use): given
+  // the callsign AND where the plane is, it returns the route of the leg
+  // actually being flown. Returns candidate pairs (consecutive legs).
+  function routesetPairs(a){
+    var cs=(a.flight||"").trim();
+    if(!cs) return Promise.resolve([]);
+    return fetch("https://api.adsb.lol/api/0/routeset", {method:"POST", headers:{"Content-Type":"application/json", "Accept":"application/json"}, body:JSON.stringify({planes:[{callsign:cs, lat:a.lat, lng:a.lon}]})})
+      .then(function(r){ return r.text(); })
+      .then(function(txt){
+        var arr; try{ arr=JSON.parse(txt); }catch(e){ return []; }
+        if(!Array.isArray(arr)) return [];
+        var ent=null;
+        for(var i=0;i<arr.length;i++){ if(arr[i] && arr[i].callsign===cs){ ent=arr[i]; break; } }
+        if(!ent || !Array.isArray(ent._airports) || ent._airports.length<2) return [];
+        var aps=ent._airports.map(rsAp), pairs=[];
+        for(var j=0;j+1<aps.length;j++) pairs.push([aps[j], aps[j+1]]);
+        return pairs;
+      }).catch(function(){ return []; });
+  }
+  function hexdbPair(a){
+    var cs=(a.flight||"").trim();
+    if(!cs) return Promise.resolve(null);
+    return fetchJson("https://hexdb.io/api/v1/route/icao/"+encodeURIComponent(cs)).then(function(d){
+      if(d && d.route && d.route.indexOf("-")>0){
+        var parts=d.route.split("-");
+        return Promise.all([airportName(parts[0]), airportName(parts[parts.length-1])]);
+      }
+      return null;
+    }).catch(function(){ return null; });
+  }
+  function samePair(p, q){ return !!(p && q && p[0].iata===q[0].iata && p[1].iata===q[1].iata); }
+  function pickRouteInto(a, ex, rsPairs, dbPair, hxPair, trace){
+    if(a.alt_baro==="ground" || (a.gs||0)<30) return;
+    var all=[], i, p;
+    if(rsPairs) for(i=0;i<rsPairs.length;i++) all.push(rsPairs[i]);
+    if(dbPair) all.push(dbPair);
+    if(hxPair) all.push(hxPair);
+    var sp=trace? flightStartPoint(trace) : null;
+    var originAp=sp? nearestAp(sp.lat, sp.lon, 20) : null;
+    if(originAp){
+      // The track is known: it overrules anything already shown, and only a
+      // candidate departing from where this flight took off can be its route.
+      if(ex.route){
+        var shown=ex.route.names;
+        if(havNm(originAp.lat, originAp.lon, shown[0].lat, shown[0].lon)<=30 && routeOk(a, shown[0], shown[1], false)) return;
+        ex.route=null;
+      }
+      for(i=0;i<all.length;i++){ p=all[i];
+        if(havNm(originAp.lat, originAp.lon, p[0].lat, p[0].lon)<=30 && routeOk(a, p[0], p[1], false)){ ex.route={names:p}; return; }
+        if(havNm(originAp.lat, originAp.lon, p[1].lat, p[1].lon)<=30 && routeOk(a, p[1], p[0], false)){ ex.route={names:[p[1], p[0]]}; return; }
+      }
+      var destAp=deriveDest(a, originAp);
+      if(destAp) ex.route={names:[originAp, destAp]};
+      return;
+    }
+    if(ex.route) return;
+    // No usable track: routeset (position-aware) at normal geometry, then a
+    // pair both static databases agree on, then single-source pairs only on
+    // STRICT geometry — otherwise no route is shown at all.
+    if(rsPairs) for(i=0;i<rsPairs.length;i++){ p=rsPairs[i];
+      if(routeOk(a, p[0], p[1], false)){ ex.route={names:p}; return; }
+      if(routeOk(a, p[1], p[0], false)){ ex.route={names:[p[1], p[0]]}; return; }
+    }
+    var cands=[];
+    if(dbPair && hxPair && (samePair(dbPair, hxPair) || samePair(dbPair, [hxPair[1], hxPair[0]]))) cands.push([dbPair, false]);
+    else { if(dbPair) cands.push([dbPair, true]); if(hxPair) cands.push([hxPair, true]); }
+    for(i=0;i<cands.length;i++){ p=cands[i][0];
+      if(routeOk(a, p[0], p[1], cands[i][1])){ ex.route={names:p}; return; }
+      if(routeOk(a, p[1], p[0], cands[i][1])){ ex.route={names:[p[1], p[0]]}; return; }
+    }
+  }
   function adsbAp(o){
     var place=PLACES[o.iata_code] || "";
     if(!place){
@@ -1440,9 +1601,21 @@ loadNews(); setInterval(loadNews, 600000);
   }
   function loadExtras(a, cb){
     var h=a.hex, ex=extras[h];
-    if(ex && ex.state==="done"){ if(cb) cb(); return; }
+    if(ex && ex.state==="done"){
+      // A plane picked up too early (e.g. still on its departure roll) may
+      // have had no determinable route; retry the match when it is reselected.
+      if(!ex.route && Date.now()-(ex._routeTry||0)>60000){
+        ex._routeTry=Date.now();
+        Promise.all([routesetPairs(a), hexdbPair(a), loadTrace(a.hex), loadAirports()]).then(function(res){
+          pickRouteInto(a, ex, res[0], ex._dbPair||null, res[1], res[2]);
+          if(cb) cb();
+        });
+      }
+      else if(cb) cb();
+      return;
+    }
     if(ex && ex.state==="loading"){ (ex.cbs=ex.cbs||[]).push(cb); return; }
-    ex=extras[h]={state:"loading", cbs:[cb]};
+    ex=extras[h]={state:"loading", cbs:[cb], _routeTry:Date.now()};
     var cs=(a.flight||"").trim(), jobs=[];
     if(a.r) jobs.push(
       fetchJson("https://api.planespotters.net/pub/photos/reg/"+encodeURIComponent(a.r))
@@ -1458,60 +1631,8 @@ loadNews(); setInterval(loadNews, 600000);
         if(d){ ex.op=d.RegisteredOwners||null; ex.typeFull=d.Type||null; }
       }).catch(function(){});
     }
-    function hexdbPair(){
-      if(!cs) return Promise.resolve(null);
-      return fetchJson("https://hexdb.io/api/v1/route/icao/"+encodeURIComponent(cs)).then(function(d){
-        if(d && d.route && d.route.indexOf("-")>0){
-          var parts=d.route.split("-");
-          return Promise.all(parts.map(airportName));
-        }
-        return null;
-      }).catch(function(){ return null; });
-    }
-    function samePair(p, q){ return !!(p && q && p[0].iata===q[0].iata && p[1].iata===q[1].iata); }
-    function rsAp(o){
-      var place=PLACES[o.iata] || "";
-      if(!place) place=(o.countryiso2==="US")? (o.location||"") : ((o.location||"")+(COUNTRIES[o.countryiso2]? ", "+COUNTRIES[o.countryiso2] : ""));
-      return {iata:o.iata||"", name:o.name||"", place:place, lat:o.lat, lon:o.lon};
-    }
-    // The ADS-B community's own route service (what the tar1090 maps use): it is
-    // position-aware — given the callsign AND where the plane is, it returns the
-    // route of the leg actually being flown. Returns candidate airport pairs
-    // (consecutive legs, for multi-leg routings).
-    function routesetPairs(){
-      if(!cs) return Promise.resolve([]);
-      return fetch("https://api.adsb.lol/api/0/routeset", {method:"POST", headers:{"Content-Type":"application/json", "Accept":"application/json"}, body:JSON.stringify({planes:[{callsign:cs, lat:a.lat, lng:a.lon}]})})
-        .then(function(r){ return r.text(); })
-        .then(function(txt){
-          var arr; try{ arr=JSON.parse(txt); }catch(e){ return []; }
-          if(!Array.isArray(arr)) return [];
-          var ent=null;
-          for(var i=0;i<arr.length;i++){ if(arr[i] && arr[i].callsign===cs){ ent=arr[i]; break; } }
-          if(!ent || !Array.isArray(ent._airports) || ent._airports.length<2) return [];
-          var aps=ent._airports.map(rsAp), pairs=[];
-          for(var j=0;j+1<aps.length;j++) pairs.push([aps[j], aps[j+1]]);
-          return pairs;
-        }).catch(function(){ return []; });
-    }
-    // Correctness over coverage: routeset pairs (position-aware) get first try at
-    // normal geometry; then a pair both static databases agree on; single-source
-    // pairs must pass STRICT geometry — otherwise no route is shown at all.
-    function pickRoute(rsPairs, dbPair, hxPair){
-      if(a.alt_baro==="ground" || (a.gs||0)<30) return;
-      var i, pair;
-      if(rsPairs) for(i=0;i<rsPairs.length;i++){ pair=rsPairs[i];
-        if(routeOk(a, pair[0], pair[1], false)){ ex.route={names:pair}; return; }
-        if(routeOk(a, pair[1], pair[0], false)){ ex.route={names:[pair[1], pair[0]]}; return; }
-      }
-      var cands=[];
-      if(dbPair && hxPair && (samePair(dbPair, hxPair) || samePair(dbPair, [hxPair[1], hxPair[0]]))) cands.push([dbPair, false]);
-      else { if(dbPair) cands.push([dbPair, true]); if(hxPair) cands.push([hxPair, true]); }
-      for(i=0;i<cands.length;i++){ pair=cands[i][0];
-        if(routeOk(a, pair[0], pair[1], cands[i][1])){ ex.route={names:pair}; return; }
-        if(routeOk(a, pair[1], pair[0], cands[i][1])){ ex.route={names:[pair[1], pair[0]]}; return; }
-      }
-    }
-    jobs.push(fetchJson("https://api.adsbdb.com/v0/aircraft/"+h+(cs? "?callsign="+encodeURIComponent(cs) : "")).then(function(d){
+    var rsP=routesetPairs(a), hxP=hexdbPair(a);
+    var dbP=fetchJson("https://api.adsbdb.com/v0/aircraft/"+h+(cs? "?callsign="+encodeURIComponent(cs) : "")).then(function(d){
       var r=d && d.response;
       if(!r) throw new Error("adsbdb empty");
       if(r.aircraft){
@@ -1519,13 +1640,23 @@ loadNews(); setInterval(loadNews, 600000);
         if(!ex.photo && r.aircraft.url_photo) ex.photo={src:r.aircraft.url_photo_thumbnail||r.aircraft.url_photo, link:r.aircraft.url_photo, by:"", srcName:"Airport-Data"};
       }
       var fr=r.flightroute;
-      var dbPair=(fr && fr.origin && fr.destination)? [adsbAp(fr.origin), adsbAp(fr.destination)] : null;
-      var jobs2=[];
-      if(!ex.op && !ex.typeFull) jobs2.push(hexdbIdent());
-      jobs2.push(Promise.all([routesetPairs(), hexdbPair()]).then(function(res){ pickRoute(res[0], dbPair, res[1]); }));
-      return Promise.all(jobs2);
+      var pair=(fr && fr.origin && fr.destination)? [adsbAp(fr.origin), adsbAp(fr.destination)] : null;
+      ex._dbPair=pair;
+      if(!ex.op && !ex.typeFull) return hexdbIdent().then(function(){ return pair; });
+      return pair;
     }).catch(function(){
-      return Promise.all([hexdbIdent(), Promise.all([routesetPairs(), hexdbPair()]).then(function(res){ pickRoute(res[0], null, res[1]); })]);
+      return hexdbIdent().then(function(){ return null; });
+    });
+    jobs.push(dbP);
+    function fireCbs(){ (ex.cbs||[]).forEach(function(f){ if(f) f(); }); }
+    // Fast pass: match from the live sources alone. Track pass: once the
+    // plane's own flight track is loaded, it confirms or overrules the match.
+    jobs.push(Promise.all([rsP, hxP, dbP]).then(function(res){
+      pickRouteInto(a, ex, res[0], res[2], res[1], null);
+      fireCbs();
+    }));
+    jobs.push(Promise.all([rsP, hxP, dbP, loadTrace(h), loadAirports()]).then(function(res){
+      if(res[3]) pickRouteInto(a, ex, res[0], res[2], res[1], res[3]);
     }));
     Promise.all(jobs).then(function(){
       ex.state="done";
