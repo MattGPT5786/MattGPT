@@ -1469,19 +1469,46 @@ loadNews(); setInterval(loadNews, 600000);
       }).catch(function(){ return null; });
     }
     function samePair(p, q){ return !!(p && q && p[0].iata===q[0].iata && p[1].iata===q[1].iata); }
-    // Correctness over coverage: when both route databases agree on the airport
-    // pair, normal geometry decides the direction. When only one carries the
-    // route (or they disagree), the pair must pass STRICT geometry against the
-    // live track — otherwise no route is shown at all.
-    function pickRoute(dbPair, hxPair){
+    function rsAp(o){
+      var place=PLACES[o.iata] || "";
+      if(!place) place=(o.countryiso2==="US")? (o.location||"") : ((o.location||"")+(COUNTRIES[o.countryiso2]? ", "+COUNTRIES[o.countryiso2] : ""));
+      return {iata:o.iata||"", name:o.name||"", place:place, lat:o.lat, lon:o.lon};
+    }
+    // The ADS-B community's own route service (what the tar1090 maps use): it is
+    // position-aware — given the callsign AND where the plane is, it returns the
+    // route of the leg actually being flown. Returns candidate airport pairs
+    // (consecutive legs, for multi-leg routings).
+    function routesetPairs(){
+      if(!cs) return Promise.resolve([]);
+      return fetch("https://api.adsb.lol/api/0/routeset", {method:"POST", headers:{"Content-Type":"application/json", "Accept":"application/json"}, body:JSON.stringify({planes:[{callsign:cs, lat:a.lat, lng:a.lon}]})})
+        .then(function(r){ return r.text(); })
+        .then(function(txt){
+          var arr; try{ arr=JSON.parse(txt); }catch(e){ return []; }
+          if(!Array.isArray(arr)) return [];
+          var ent=null;
+          for(var i=0;i<arr.length;i++){ if(arr[i] && arr[i].callsign===cs){ ent=arr[i]; break; } }
+          if(!ent || !Array.isArray(ent._airports) || ent._airports.length<2) return [];
+          var aps=ent._airports.map(rsAp), pairs=[];
+          for(var j=0;j+1<aps.length;j++) pairs.push([aps[j], aps[j+1]]);
+          return pairs;
+        }).catch(function(){ return []; });
+    }
+    // Correctness over coverage: routeset pairs (position-aware) get first try at
+    // normal geometry; then a pair both static databases agree on; single-source
+    // pairs must pass STRICT geometry — otherwise no route is shown at all.
+    function pickRoute(rsPairs, dbPair, hxPair){
       if(a.alt_baro==="ground" || (a.gs||0)<30) return;
+      var i, pair;
+      if(rsPairs) for(i=0;i<rsPairs.length;i++){ pair=rsPairs[i];
+        if(routeOk(a, pair[0], pair[1], false)){ ex.route={names:pair}; return; }
+        if(routeOk(a, pair[1], pair[0], false)){ ex.route={names:[pair[1], pair[0]]}; return; }
+      }
       var cands=[];
       if(dbPair && hxPair && (samePair(dbPair, hxPair) || samePair(dbPair, [hxPair[1], hxPair[0]]))) cands.push([dbPair, false]);
       else { if(dbPair) cands.push([dbPair, true]); if(hxPair) cands.push([hxPair, true]); }
-      for(var i=0;i<cands.length;i++){
-        var pair=cands[i][0], strict=cands[i][1];
-        if(routeOk(a, pair[0], pair[1], strict)){ ex.route={names:pair}; return; }
-        if(routeOk(a, pair[1], pair[0], strict)){ ex.route={names:[pair[1], pair[0]]}; return; }
+      for(i=0;i<cands.length;i++){ pair=cands[i][0];
+        if(routeOk(a, pair[0], pair[1], cands[i][1])){ ex.route={names:pair}; return; }
+        if(routeOk(a, pair[1], pair[0], cands[i][1])){ ex.route={names:[pair[1], pair[0]]}; return; }
       }
     }
     jobs.push(fetchJson("https://api.adsbdb.com/v0/aircraft/"+h+(cs? "?callsign="+encodeURIComponent(cs) : "")).then(function(d){
@@ -1495,10 +1522,10 @@ loadNews(); setInterval(loadNews, 600000);
       var dbPair=(fr && fr.origin && fr.destination)? [adsbAp(fr.origin), adsbAp(fr.destination)] : null;
       var jobs2=[];
       if(!ex.op && !ex.typeFull) jobs2.push(hexdbIdent());
-      jobs2.push(hexdbPair().then(function(hxPair){ pickRoute(dbPair, hxPair); }));
+      jobs2.push(Promise.all([routesetPairs(), hexdbPair()]).then(function(res){ pickRoute(res[0], dbPair, res[1]); }));
       return Promise.all(jobs2);
     }).catch(function(){
-      return Promise.all([hexdbIdent(), hexdbPair().then(function(hxPair){ pickRoute(null, hxPair); })]);
+      return Promise.all([hexdbIdent(), Promise.all([routesetPairs(), hexdbPair()]).then(function(res){ pickRoute(res[0], null, res[1]); })]);
     }));
     Promise.all(jobs).then(function(){
       ex.state="done";
