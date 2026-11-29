@@ -176,13 +176,14 @@
   .ff-ladder{display:grid;grid-template-columns:1fr;gap:0 30px;margin-top:4px}
   .ff-lad-h{font-size:11px;color:var(--faint);letter-spacing:.05em;text-transform:uppercase;margin-top:12px}
   @media (min-width:900px){ .ff-ladder{grid-template-columns:1fr 1fr} }
-  .ff-rung{display:grid;grid-template-columns:26px 1fr 42px 110px 64px;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid #e2e2e0}
+  .ff-rung{display:grid;grid-template-columns:26px 1fr 42px 82px 96px;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid #e2e2e0}
   .ff-rung .ff-place{font-weight:800;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums}
   .ff-rung .ff-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
   .ff-rung .ff-rec{color:var(--muted);font-variant-numeric:tabular-nums}
   .ff-bar{display:block;height:8px;background:#e8e8e6}
   .ff-bar i{display:block;height:100%;background:#121212}
   .ff-rung .ff-pf{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
+  .ff-rung .ff-pfr{font-weight:400;font-size:11px;color:var(--faint)}
   .ff-rung.me{background:#f0f0ec}
   .ff-rung.me .ff-name{font-weight:900}
   .ff-asof{margin-top:8px;font-size:11.5px;color:#767676}
@@ -515,7 +516,7 @@
           <div class="ff-team"><span class="nm">Inflatable Volunteer Hero</span><span class="sc">62.80</span></div>
           <div class="ff-meta">Proj 112.92 – 129.74 · Win 35% · Yet to play 7 – 5</div>
         </div>
-        <div class="ff-lad-h">Standings · bars scaled from lowest to highest points for</div><div class="ff-ladder"><div class="ff-lcol"><div class="ff-rung"><span class="ff-place">1</span><span class="ff-name">Cakefarts.com</span><span class="ff-rec">10-1</span><span class="ff-bar"><i style="width:91.2%"></i></span><span class="ff-pf">1364.96</span></div><div class="ff-rung me"><span class="ff-place">2</span><span class="ff-name">ScherThing</span><span class="ff-rec">8-3</span><span class="ff-bar"><i style="width:100%"></i></span><span class="ff-pf">1399.34</span></div><div class="ff-rung"><span class="ff-place">3</span><span class="ff-name">Inflatable Volunteer Hero</span><span class="ff-rec">7-4</span><span class="ff-bar"><i style="width:56.3%"></i></span><span class="ff-pf">1227.84</span></div><div class="ff-rung"><span class="ff-place">4</span><span class="ff-name">Charged Up Kyle</span><span class="ff-rec">7-4</span><span class="ff-bar"><i style="width:55.5%"></i></span><span class="ff-pf">1224.48</span></div><div class="ff-rung"><span class="ff-place">5</span><span class="ff-name">OOK &amp; the Baby Slides</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:68.1%"></i></span><span class="ff-pf">1273.98</span></div><div class="ff-rung"><span class="ff-place">6</span><span class="ff-name">Premier League Rejects</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:47.3%"></i></span><span class="ff-pf">1192.40</span></div><div class="ff-rung"><span class="ff-place">7</span><span class="ff-name">Boob Words</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:45%"></i></span><span class="ff-pf">1183.50</span></div></div><div class="ff-lcol"><div class="ff-rung"><span class="ff-place">8</span><span class="ff-name">Micah Kurtz</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:44.3%"></i></span><span class="ff-pf">1180.76</span></div><div class="ff-rung"><span class="ff-place">9</span><span class="ff-name">Biscuits and Gravy</span><span class="ff-rec">5-6</span><span class="ff-bar"><i style="width:94.4%"></i></span><span class="ff-pf">1377.22</span></div><div class="ff-rung"><span class="ff-place">10</span><span class="ff-name">Glen's Sticky DVD Collection</span><span class="ff-rec">5-6</span><span class="ff-bar"><i style="width:54.3%"></i></span><span class="ff-pf">1219.92</span></div><div class="ff-rung"><span class="ff-place">11</span><span class="ff-name">North American Clit Lickers</span><span class="ff-rec">4-7</span><span class="ff-bar"><i style="width:88.9%"></i></span><span class="ff-pf">1355.66</span></div><div class="ff-rung"><span class="ff-place">12</span><span class="ff-name">Deep Dark Algo</span><span class="ff-rec">4-7</span><span class="ff-bar"><i style="width:80%"></i></span><span class="ff-pf">1320.82</span></div><div class="ff-rung"><span class="ff-place">13</span><span class="ff-name">One Armed Bandits</span><span class="ff-rec">3-8</span><span class="ff-bar"><i style="width:19.5%"></i></span><span class="ff-pf">1083.20</span></div><div class="ff-rung"><span class="ff-place">14</span><span class="ff-name">You're Doing Great!</span><span class="ff-rec">0-11</span><span class="ff-bar"><i style="width:0%"></i></span><span class="ff-pf">1006.68</span></div></div></div>
+        <div class="ff-lad-h">Standings · bars scaled from lowest to highest points for</div><div class="ff-ladder"><div class="ff-lcol"><div class="ff-rung"><span class="ff-place">1</span><span class="ff-name">Cakefarts.com</span><span class="ff-rec">10-1</span><span class="ff-bar"><i style="width:91.2%"></i></span><span class="ff-pf">1364.96 <span class="ff-pfr">(3)</span></span></div><div class="ff-rung me"><span class="ff-place">2</span><span class="ff-name">ScherThing</span><span class="ff-rec">8-3</span><span class="ff-bar"><i style="width:100%"></i></span><span class="ff-pf">1399.34 <span class="ff-pfr">(1)</span></span></div><div class="ff-rung"><span class="ff-place">3</span><span class="ff-name">Inflatable Volunteer Hero</span><span class="ff-rec">7-4</span><span class="ff-bar"><i style="width:56.3%"></i></span><span class="ff-pf">1227.84 <span class="ff-pfr">(7)</span></span></div><div class="ff-rung"><span class="ff-place">4</span><span class="ff-name">Charged Up Kyle</span><span class="ff-rec">7-4</span><span class="ff-bar"><i style="width:55.5%"></i></span><span class="ff-pf">1224.48 <span class="ff-pfr">(8)</span></span></div><div class="ff-rung"><span class="ff-place">5</span><span class="ff-name">OOK &amp; the Baby Slides</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:68.1%"></i></span><span class="ff-pf">1273.98 <span class="ff-pfr">(6)</span></span></div><div class="ff-rung"><span class="ff-place">6</span><span class="ff-name">Premier League Rejects</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:47.3%"></i></span><span class="ff-pf">1192.40 <span class="ff-pfr">(10)</span></span></div><div class="ff-rung"><span class="ff-place">7</span><span class="ff-name">Boob Words</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:45%"></i></span><span class="ff-pf">1183.50 <span class="ff-pfr">(11)</span></span></div></div><div class="ff-lcol"><div class="ff-rung"><span class="ff-place">8</span><span class="ff-name">Micah Kurtz</span><span class="ff-rec">6-5</span><span class="ff-bar"><i style="width:44.3%"></i></span><span class="ff-pf">1180.76 <span class="ff-pfr">(12)</span></span></div><div class="ff-rung"><span class="ff-place">9</span><span class="ff-name">Biscuits and Gravy</span><span class="ff-rec">5-6</span><span class="ff-bar"><i style="width:94.4%"></i></span><span class="ff-pf">1377.22 <span class="ff-pfr">(2)</span></span></div><div class="ff-rung"><span class="ff-place">10</span><span class="ff-name">Glen's Sticky DVD Collection</span><span class="ff-rec">5-6</span><span class="ff-bar"><i style="width:54.3%"></i></span><span class="ff-pf">1219.92 <span class="ff-pfr">(9)</span></span></div><div class="ff-rung"><span class="ff-place">11</span><span class="ff-name">North American Clit Lickers</span><span class="ff-rec">4-7</span><span class="ff-bar"><i style="width:88.9%"></i></span><span class="ff-pf">1355.66 <span class="ff-pfr">(4)</span></span></div><div class="ff-rung"><span class="ff-place">12</span><span class="ff-name">Deep Dark Algo</span><span class="ff-rec">4-7</span><span class="ff-bar"><i style="width:80%"></i></span><span class="ff-pf">1320.82 <span class="ff-pfr">(5)</span></span></div><div class="ff-rung"><span class="ff-place">13</span><span class="ff-name">One Armed Bandits</span><span class="ff-rec">3-8</span><span class="ff-bar"><i style="width:19.5%"></i></span><span class="ff-pf">1083.20 <span class="ff-pfr">(13)</span></span></div><div class="ff-rung"><span class="ff-place">14</span><span class="ff-name">You're Doing Great!</span><span class="ff-rec">0-11</span><span class="ff-bar"><i style="width:0%"></i></span><span class="ff-pf">1006.68 <span class="ff-pfr">(14)</span></span></div></div></div>
         <div class="ff-asof">Snapshot Sun, Nov 29 · 10:51 AM ET</div>
         <!--FF_END--></div>
       </a>
@@ -1409,7 +1410,9 @@ loadNews(); setInterval(loadNews, 600000);
   function angDiff(x, y){ var d=Math.abs(x-y)%360; return d>180? 360-d : d; }
   // A route is shown only if it fits the aircraft's CURRENT flight: the plane must
   // sit near the dep->arr path, between the endpoints, headed toward the arrival.
-  function routeOk(a, dep, arr){
+  // "strict" tightens every threshold — used when only one database carries the
+  // route, or the two databases disagree (Matt, Nov 29 2026: wrong airports shown).
+  function routeOk(a, dep, arr, strict){
     if(!dep || !arr || dep.lat==null || arr.lat==null) return false;
     var pos=projected(a, Date.now());
     var total=havNm(dep.lat, dep.lon, arr.lat, arr.lon);
@@ -1417,9 +1420,9 @@ loadNews(); setInterval(loadNews, 600000);
     var dD=havNm(dep.lat, dep.lon, pos[0], pos[1]), dA=havNm(pos[0], pos[1], arr.lat, arr.lon);
     var along=(dD*dD - dA*dA + total*total)/(2*total);
     var cross=Math.sqrt(Math.max(0, dD*dD - along*along));
-    if(along < -0.18*total || along > 1.18*total) return false;
-    if(cross > Math.min(200, Math.max(90, total*0.12))) return false;
-    if(dA>120 && a.track!=null && angDiff(a.track, bearingDeg(pos[0], pos[1], arr.lat, arr.lon))>65) return false;
+    if(along < (strict? -0.05 : -0.18)*total || along > (strict? 1.05 : 1.18)*total) return false;
+    if(cross > (strict? Math.min(75, Math.max(40, total*0.06)) : Math.min(200, Math.max(90, total*0.12)))) return false;
+    if(dA>120 && a.track!=null && angDiff(a.track, bearingDeg(pos[0], pos[1], arr.lat, arr.lon))>(strict? 45 : 65)) return false;
     return true;
   }
   function adsbAp(o){
@@ -1455,17 +1458,31 @@ loadNews(); setInterval(loadNews, 600000);
         if(d){ ex.op=d.RegisteredOwners||null; ex.typeFull=d.Type||null; }
       }).catch(function(){});
     }
-    function hexdbRoute(){
-      if(!cs || a.alt_baro==="ground" || (a.gs||0)<30) return Promise.resolve();
+    function hexdbPair(){
+      if(!cs) return Promise.resolve(null);
       return fetchJson("https://hexdb.io/api/v1/route/icao/"+encodeURIComponent(cs)).then(function(d){
         if(d && d.route && d.route.indexOf("-")>0){
           var parts=d.route.split("-");
-          return Promise.all(parts.map(airportName)).then(function(names){
-            if(routeOk(a, names[0], names[1])) ex.route={names:names};
-            else if(routeOk(a, names[1], names[0])) ex.route={names:[names[1], names[0]]};
-          });
+          return Promise.all(parts.map(airportName));
         }
-      }).catch(function(){});
+        return null;
+      }).catch(function(){ return null; });
+    }
+    function samePair(p, q){ return !!(p && q && p[0].iata===q[0].iata && p[1].iata===q[1].iata); }
+    // Correctness over coverage: when both route databases agree on the airport
+    // pair, normal geometry decides the direction. When only one carries the
+    // route (or they disagree), the pair must pass STRICT geometry against the
+    // live track — otherwise no route is shown at all.
+    function pickRoute(dbPair, hxPair){
+      if(a.alt_baro==="ground" || (a.gs||0)<30) return;
+      var cands=[];
+      if(dbPair && hxPair && (samePair(dbPair, hxPair) || samePair(dbPair, [hxPair[1], hxPair[0]]))) cands.push([dbPair, false]);
+      else { if(dbPair) cands.push([dbPair, true]); if(hxPair) cands.push([hxPair, true]); }
+      for(var i=0;i<cands.length;i++){
+        var pair=cands[i][0], strict=cands[i][1];
+        if(routeOk(a, pair[0], pair[1], strict)){ ex.route={names:pair}; return; }
+        if(routeOk(a, pair[1], pair[0], strict)){ ex.route={names:[pair[1], pair[0]]}; return; }
+      }
     }
     jobs.push(fetchJson("https://api.adsbdb.com/v0/aircraft/"+h+(cs? "?callsign="+encodeURIComponent(cs) : "")).then(function(d){
       var r=d && d.response;
@@ -1475,17 +1492,13 @@ loadNews(); setInterval(loadNews, 600000);
         if(!ex.photo && r.aircraft.url_photo) ex.photo={src:r.aircraft.url_photo_thumbnail||r.aircraft.url_photo, link:r.aircraft.url_photo, by:"", srcName:"Airport-Data"};
       }
       var fr=r.flightroute;
-      if(fr && fr.origin && fr.destination && a.alt_baro!=="ground" && (a.gs||0)>=30){
-        var dep=adsbAp(fr.origin), arr=adsbAp(fr.destination);
-        if(routeOk(a, dep, arr)) ex.route={names:[dep, arr]};
-        else if(routeOk(a, arr, dep)) ex.route={names:[arr, dep]};
-      }
-      var more=[];
-      if(!ex.op && !ex.typeFull) more.push(hexdbIdent());
-      if(!ex.route) more.push(hexdbRoute());
-      return Promise.all(more);
+      var dbPair=(fr && fr.origin && fr.destination)? [adsbAp(fr.origin), adsbAp(fr.destination)] : null;
+      var jobs2=[];
+      if(!ex.op && !ex.typeFull) jobs2.push(hexdbIdent());
+      jobs2.push(hexdbPair().then(function(hxPair){ pickRoute(dbPair, hxPair); }));
+      return Promise.all(jobs2);
     }).catch(function(){
-      return Promise.all([hexdbIdent(), hexdbRoute()]);
+      return Promise.all([hexdbIdent(), hexdbPair().then(function(hxPair){ pickRoute(null, hxPair); })]);
     }));
     Promise.all(jobs).then(function(){
       ex.state="done";
