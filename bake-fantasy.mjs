@@ -26,14 +26,18 @@ const meta = [
 // bell curve, which he found hard to read twice): two columns of rungs in
 // standings order, each rung = place, team, record, a bar scaled to the
 // league-high PF, and the PF value. Same data as the curve showed.
-const maxPf = Math.max(...d.standings.map((t) => parseFloat(t.pf)));
+const pfs = d.standings.map((t) => parseFloat(t.pf));
+const maxPf = Math.max(...pfs), minPf = Math.min(...pfs);
 const rung = (t) => {
   const me = t.team === m.me.name;
-  const pct = Math.max(4, Math.round((parseFloat(t.pf) / maxPf) * 1000) / 10);
+  // Min-max scale (Matt, Nov 29 2026): the lowest-PF team's bar is empty and the
+  // highest-PF team's is full, so the spread reads at a glance. (Was: pf / league
+  // high, which left every bar 70%+ full and showed almost no separation.)
+  const pct = maxPf > minPf ? Math.round(((parseFloat(t.pf) - minPf) / (maxPf - minPf)) * 1000) / 10 : 100;
   return `<div class="ff-rung${me ? " me" : ""}"><span class="ff-place">${esc(t.place)}</span><span class="ff-name">${esc(t.team)}</span><span class="ff-rec">${esc(t.record)}</span><span class="ff-bar"><i style="width:${pct}%"></i></span><span class="ff-pf">${esc(t.pf)}</span></div>`;
 };
 const half = Math.ceil(d.standings.length / 2);
-const ladder = `<div class="ff-lad-h">Standings · bars show points for vs the league high</div><div class="ff-ladder"><div class="ff-lcol">${d.standings.slice(0, half).map(rung).join("")}</div><div class="ff-lcol">${d.standings.slice(half).map(rung).join("")}</div></div>`;
+const ladder = `<div class="ff-lad-h">Standings · bars scaled from lowest to highest points for</div><div class="ff-ladder"><div class="ff-lcol">${d.standings.slice(0, half).map(rung).join("")}</div><div class="ff-lcol">${d.standings.slice(half).map(rung).join("")}</div></div>`;
 
 const html = `<div class="ff-vs">Week ${esc(d.week)} matchup</div>
         <div class="ff-match">
