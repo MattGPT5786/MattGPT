@@ -1,23 +1,26 @@
 # MattGPT — Personal Dashboard
 
-A single-file HTML dashboard (originally "Scher Scores"). Sports scores from ESPN's public API, weather from Open-Meteo, market indexes from CNBC's CORS-open quote/chart feeds, drawn as custom in-page line charts — no API keys, no backend, no build step. Just open `index.html` or host it on GitHub Pages.
+A single-file HTML dashboard. No API keys, no backend, no build step — just open `index.html` or host it on GitHub Pages. Sections are switched manually (tabs, arrow keys, swipe); each section's data refreshes on its own timer.
 
-## What it shows
-- **Weather:** current conditions, today's high, sunrise/sunset, and a 5-day forecast for Cherry Hill, NJ 08003 (Open-Meteo, keyless + CORS-open, coordinates 39.9351, -75.0307).
-- **Layout:** on wide, tall-enough screens (≥1180×720) the page switches to a one-screen dashboard grid — weather left, My Teams center, markets right, score ticker along the bottom — with no scrolling. Smaller windows fall back to a stacked layout.
-- **Markets:** 1-month charts for three indexes — S&P 500 (.SPX), Dow Jones (.DJI), and Nasdaq Composite (.IXIC) — built in-page from CNBC's CORS-open feeds (restQuote for price/change, ts-api harmony bars for daily closes; verified live Nov 8, 2026). Earlier the panel used TradingView mini embeds, which couldn't be themed (iframe) and blocked the Nasdaq Composite; Stooq is behind a JavaScript bot wall and Yahoo/Nasdaq APIs send no CORS headers, so CNBC is the working source.
-- **My Teams first:** New York Giants (NFL), Penn State Nittany Lions (NCAA football, Big Ten), New York Knicks (NBA), Washington Capitals (NHL), New York Yankees (MLB), Saint Joseph's Hawks (NCAA basketball, Atlantic 10). If a team has no game today, its next scheduled game is shown instead — with both teams' logos.
-- **Score ticker:** every other game from the NFL, College Football (Big Ten + Top 25), NBA, NHL, MLB, and College Hoops (Atlantic 10 + Top 25) boards scrolls in an ESPN-style marquee under the favorites. Hover pauses it.
-- Live games get a pulsing LIVE indicator with clock/period; final games dim the loser.
-- Auto-refreshes every 60 seconds.
+## Sections
 
-## Note on the Hershey Bears
-Hershey Bears (AHL) are **not** in ESPN's API — the AHL scoreboard endpoint returns 400/404 (verified Nov 8, 2026). A placeholder card was removed from the favorites row on Nov 8, 2026 at the owner's request.
+- **News — "The Newspaper":** a page-flip newspaper. Page 1 is the Front Page (Semafor Flagship, top 4), page 2 is Local (6abc), then one page per Semafor desk that has stories. Every page shows up to 4 stories in a 2×2 grid — serif headline, timestamp, two-line summary, no photos. Data is live in the browser via rss2json, refreshed every 10 minutes.
+- **Sports:** game cards for the New York Giants, Penn State football, New York Knicks, Washington Capitals, New York Yankees, and Saint Joseph's men's basketball, ordered by whichever team plays next. Cards show records, a TV/streaming line, and DraftKings moneylines for upcoming games (all via ESPN's public endpoints). An ESPN score ticker runs along the bottom of every view.
+- **Weather:** Cherry Hill, NJ 08003 (Open-Meteo) — current conditions and details, an embedded Windy radar, and a full-width 5-day forecast strip.
+- **Air Traffic:** a custom Flightradar24-style map (Leaflet + OpenStreetMap) on the open ADS-B community feed (adsb.lol, read through the Jina Reader transport — the feed sends no CORS headers of its own). Live traffic follows the visible map area worldwide and refreshes every 30 seconds, with positions projected between refreshes. Aircraft icons are sized by type; helicopters get a rotor glyph. Search by flight number, tail number, or hex code. Selecting a plane shows its photo (Planespotters / Airport-Data, exact registration), operator and type (adsbdb / hexdb), and its **current** route: candidates come from the community route database (published as static files), adsbdb, and hexdb, but the plane's own ADS-B track is the arbiter — a candidate is only shown if it departs from the airport this flight actually took off from and fits its live position and heading; on approach, the destination can be derived from the descent itself. If nothing matches the plane with confidence, no route is shown. Departure/arrival times in the popup are estimates computed from live position and ground speed — the open feed carries no schedule data.
+- **Fantasy Football:** a baked snapshot of the Dinkers league (Yahoo) — the current ScherThing matchup and the standings as a ranked points-for ladder (min-max scaled bars, PF rank in parentheses). Rendered into this file by `bake-fantasy.mjs` from a `private/fantasy.json` read; see below.
+- **Finance:** S&P 500 (.SPX), Dow (.DJI), and Nasdaq (.IXIC) — today and 1-month views from CNBC's feeds.
 
-## Data source
-`https://site.api.espn.com/apis/site/v2/sports/.../scoreboard` — unofficial public endpoints, CORS-open (`Access-Control-Allow-Origin: *`), which is what makes a static GitHub Pages site possible.
+## Fantasy bake
+
+`bake-fantasy.mjs` reads `private/fantasy.json` (a Yahoo snapshot; the raw export lives only in `private/` and is never pushed) and rewrites the section between the `<!--FF_START-->` / `<!--FF_END-->` markers in `index.html`. A scheduled job re-bakes weekly during the season and pushes only when the snapshot changed.
+
+## Data sources
+
+ESPN public scoreboard endpoints · Open-Meteo · Windy (radar embed) · CNBC quote/chart feeds · Semafor and 6abc RSS via rss2json · adsb.lol open ADS-B feed via the Jina Reader transport · community route data (vrs-standing-data.adsb.lol), adsbdb, hexdb · OpenFlights airport dataset · Planespotters and Airport-Data aircraft photos. All keyless and CORS-open (directly or via the transport), which is what makes a static GitHub Pages site possible.
 
 ## Run it on GitHub Pages
-1. Push this folder to a GitHub repo (e.g. `sports-scores`).
-2. Repo **Settings → Pages → Source: Deploy from a branch → `main` / root**.
-3. Your site goes live at `https://<username>.github.io/sports-scores/`.
+
+1. Push this folder to a GitHub repo.
+2. Repo **Settings → Pages → Source: Deploy from a branch → `main` / root** (this repo also publishes a `gh-pages` branch with the same file).
+3. Your site goes live at `https://<username>.github.io/<repo>/`.
