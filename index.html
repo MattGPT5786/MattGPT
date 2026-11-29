@@ -1253,10 +1253,17 @@ loadNews(); setInterval(loadNews, 600000);
     Object.keys(fleet).forEach(function(h){
       var a=fleet[h]; seen[h]=1;
       var mk=markers[h];
-      if(mk){ mk.setLatLng(projected(a, now)); }
+      if(mk){
+        mk.setLatLng(projected(a, now));
+        // The first record seen for an aircraft can lack its type (seed snapshot,
+        // unresolved feed entry), so refresh the icon when kind/size changes —
+        // and re-aim it when the heading moves.
+        var ik=(isHeli(a)? "H" : "P")+sizeFor(a), itr=Math.round((a.track||0)/10);
+        if(mk._ik!==ik || mk._itr!==itr){ mk._ik=ik; mk._itr=itr; mk.setIcon(iconFor(a)); }
+      }
       else{
         mk=L.marker(projected(a, now),{icon:iconFor(a)}).bindPopup(popFor(a),{maxWidth:280});
-        mk._hex=h;
+        mk._hex=h; mk._ik=(isHeli(a)? "H" : "P")+sizeFor(a); mk._itr=Math.round((a.track||0)/10);
         markers[h]=mk; layer.addLayer(mk);
       }
     });
