@@ -1465,14 +1465,22 @@ loadNews(); setInterval(loadNews, 600000);
   function loadTrace(hex){
     if(TRACE_CACHE[hex]) return TRACE_CACHE[hex];
     var sub=hex.slice(-2);
-    var p=fetchJinaJson("https://globe.adsb.lol/data/traces/"+sub+"/trace_full_"+hex+".json")
-      .then(function(d){ return (d && d.trace && d.trace.length)? d.trace : null; })
-      .catch(function(){ return null; })
-      .then(function(tr){
-        if(tr) return tr;
-        return fetchJinaJson("https://globe.adsb.lol/data/traces/"+sub+"/trace_recent_"+hex+".json")
-          .then(function(d){ return (d && d.trace)? d.trace : null; }).catch(function(){ return null; });
-      });
+    function attempt(){
+      return fetchJinaJson("https://globe.adsb.lol/data/traces/"+sub+"/trace_full_"+hex+".json")
+        .then(function(d){ return (d && d.trace && d.trace.length)? d.trace : null; })
+        .catch(function(){ return null; })
+        .then(function(tr){
+          if(tr) return tr;
+          return fetchJinaJson("https://globe.adsb.lol/data/traces/"+sub+"/trace_recent_"+hex+".json")
+            .then(function(d){ return (d && d.trace)? d.trace : null; }).catch(function(){ return null; });
+        });
+    }
+    // The relay rate-limits bursts; one quiet retry keeps a transient limit
+    // from silently disabling the track check for this plane.
+    var p=attempt().then(function(tr){
+      if(tr) return tr;
+      return new Promise(function(res){ setTimeout(res, 6000); }).then(attempt);
+    });
     TRACE_CACHE[hex]=p; return p;
   }
   // Where the current flight actually took off, from its own track: walk
@@ -1511,7 +1519,7 @@ loadNews(); setInterval(loadNews, 600000);
     var pos=projected(a, Date.now());
     var alt=(typeof a.alt_baro==="number")? a.alt_baro : 0;
     var vr=a.baro_rate||0, i, e, d;
-    if(alt>0 && alt<14000 && vr<-300 && a.track!=null){
+    if(alt>0 && a.track!=null && ((alt<14000 && vr<-300) || (alt<6000 && vr<0))){
       var best=null, bd=1e9;
       for(i=0;i<AIRPORTS.length;i++){ e=AIRPORTS[i]; if(e.iata===depAp.iata) continue;
         d=havNm(pos[0], pos[1], e.lat, e.lon); if(d>55) continue;
@@ -1575,6 +1583,10 @@ loadNews(); setInterval(loadNews, 600000);
   function pickRouteInto(a, ex, rsPairs, dbPair, hxPair, trace){
     if(a.alt_baro==="ground" || (a.gs||0)<30) return;
     var all=[], i, p;
+    function okPair(q){ return q && q[0] && q[1] && q[0].iata && q[1].iata && typeof q[0].lat==="number" && typeof q[1].lat==="number" && typeof q[0].lon==="number" && typeof q[1].lon==="number"; }
+    if(rsPairs) rsPairs=rsPairs.filter(okPair);
+    if(dbPair && !okPair(dbPair)) dbPair=null;
+    if(hxPair && !okPair(hxPair)) hxPair=null;
     if(rsPairs) for(i=0;i<rsPairs.length;i++) all.push(rsPairs[i]);
     if(dbPair) all.push(dbPair);
     if(hxPair) all.push(hxPair);
@@ -1632,7 +1644,7 @@ loadNews(); setInterval(loadNews, 600000);
       // have had no determinable route; retry the match when it is reselected.
       if(!ex.route && Date.now()-(ex._routeTry||0)>60000){
         ex._routeTry=Date.now();
-        Promise.all([routesetPairs(a), hexdbPair(a), loadTrace(a.hex), loadAirports()]).then(function(res){
+        Promise.all([standingPairs(a), hexdbPair(a), loadTrace(a.hex), loadAirports()]).then(function(res){
           pickRouteInto(a, ex, res[0], ex._dbPair||null, res[1], res[2]);
           if(cb) cb();
         });
@@ -1657,7 +1669,7 @@ loadNews(); setInterval(loadNews, 600000);
         if(d){ ex.op=d.RegisteredOwners||null; ex.typeFull=d.Type||null; }
       }).catch(function(){});
     }
-    var rsP=routesetPairs(a), hxP=hexdbPair(a);
+    var rsP=standingPairs(a), hxP=hexdbPair(a);
     var dbP=fetchJson("https://api.adsbdb.com/v0/aircraft/"+h+(cs? "?callsign="+encodeURIComponent(cs) : "")).then(function(d){
       var r=d && d.response;
       if(!r) throw new Error("adsbdb empty");
