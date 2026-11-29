@@ -1189,10 +1189,13 @@ loadNews(); setInterval(loadNews, 600000);
   function planeSvg(sz){ return '<svg viewBox="0 0 24 24" width="'+sz+'" height="'+sz+'" fill="#ffcc00" stroke="#0a0e14" stroke-width="1"><path d="M21.5 15.5v-2l-8.5-5V3.5a1.5 1.5 0 0 0-3 0v5l-8.5 5v2l8.5-2.5v5L7 20v1.5l5-1 5 1V20l-3-2v-5l8.5 2.5z"/></svg>'; }
   function sizeFor(a){
     var t=(a.t||"").toUpperCase(), c=a.category||"";
-    if(c==="A5" || /^(A38|B74|B77|B78|A33|A34|A35|B76|MD11|IL96|A124|C5)/.test(t)) return 32; // heavies / widebodies
+    if(c==="A5" || /^(A38|B74|B77|B78|A33|A34|A35|B76|MD11|IL96|A124|C5$|C17$)/.test(t)) return 32; // heavies / widebodies (C5$/C17$ = the military transports only, not Cessnas)
+    // Business jets first: the big cabins are ADS-B category A3 by weight, but they
+    // are not airliner-sized — FR24 draws them at regional size.
+    if(/^(GLF|GLEX|GL5T|GL7T|G150|G200|G280|GALX|F900|FA7X|FA8X|F2TH|CL[0-9]|E35L|E550|HDJT|C(25|5[0-9]|6[0-9]|7[0-9])|LJ|H25|BE4|ASTR|G100|PC24)/.test(t)) return 20;
     if(c==="A4" || /^(B75|A30|A31)/.test(t)) return 28; // 757 class
     if(c==="A3" || /^(A2[0-9]|A3[0-9]|B73|B72|BCS|E17|E19|E29|CRJ7|CRJ9|AT7|DH8)/.test(t)) return 25; // airliner narrowbodies
-    if(c==="A2" || c==="A6" || /^(E13|E14|CRJ|C5[0-9]|C6[0-9]|C7[0-9]|GLF|GLEX|CL[36]|F2TH|BE4|LJ|PC24|H25)/.test(t)) return 20; // regional + business jets
+    if(c==="A2" || c==="A6" || /^(E13|E14|CRJ)/.test(t)) return 20; // regional jets
     return 15; // light GA, rotorcraft, everything else
   }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
@@ -1404,12 +1407,12 @@ loadNews(); setInterval(loadNews, 600000);
     var pos=projected(a, Date.now());
     var total=havNm(dep.lat, dep.lon, arr.lat, arr.lon);
     if(total<40) return false;
-    var dD=havNm(dep.lat, dep.lon, pos.lat, pos.lon), dA=havNm(pos.lat, pos.lon, arr.lat, arr.lon);
+    var dD=havNm(dep.lat, dep.lon, pos[0], pos[1]), dA=havNm(pos[0], pos[1], arr.lat, arr.lon);
     var along=(dD*dD - dA*dA + total*total)/(2*total);
     var cross=Math.sqrt(Math.max(0, dD*dD - along*along));
     if(along < -0.18*total || along > 1.18*total) return false;
     if(cross > Math.min(200, Math.max(90, total*0.12))) return false;
-    if(dA>120 && a.track!=null && angDiff(a.track, bearingDeg(pos.lat, pos.lon, arr.lat, arr.lon))>65) return false;
+    if(dA>120 && a.track!=null && angDiff(a.track, bearingDeg(pos[0], pos[1], arr.lat, arr.lon))>65) return false;
     return true;
   }
   function adsbAp(o){
