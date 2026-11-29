@@ -24,8 +24,8 @@ const meta = [
 
 // Standings as a ranked PF ladder (Matt, Nov 19 2026 — replaces the Nov 13
 // bell curve, which he found hard to read twice): two columns of rungs in
-// standings order, each rung = place, team, record, a bar scaled to the
-// league-high PF, and the PF value. Same data as the curve showed.
+// standings order, each rung = place, team, record, a bar, and the PF
+// value with its PF rank in parentheses. Same data as the curve showed.
 const pfs = d.standings.map((t) => parseFloat(t.pf));
 const maxPf = Math.max(...pfs), minPf = Math.min(...pfs);
 const pfRank = (t) => 1 + d.standings.filter((o) => parseFloat(o.pf) > parseFloat(t.pf)).length;
