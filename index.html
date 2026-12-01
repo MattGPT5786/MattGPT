@@ -84,6 +84,7 @@
   .wx-icon{font-size:50px;line-height:1}
   .wx-temp{font-family:var(--serif);font-weight:900;font-size:52px;line-height:1;color:#121212;font-variant-numeric:tabular-nums}
   .wx-cond{font-size:15px;color:#555555;margin-top:4px}
+  .wx-asof{font-size:12px;color:#888888;margin-top:2px}
   .wx-pairs{display:flex;flex-direction:column}
   .wx-pair-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #e2e2e0;padding:6px 2px 5px}
   .wx-pair .k{font-size:11px;font-weight:700;letter-spacing:.1em;color:#767676;text-transform:uppercase}
@@ -376,6 +377,7 @@
   a.tick{text-decoration:none}
   .wx-temp{color:#ffffff;text-shadow:none}
   .wx-cond{color:#8b98a9}
+  .wx-asof{color:#7d8aa0}
   .wx-pair .v,.wx-day .t{color:#eef2f7}
   .wx-pair .k,.wx-day .d{color:#7d8aa0}
   .wx-day .t .lo,.wx-day .p{color:#7d8aa0}
@@ -572,8 +574,8 @@ const SCHEDULE_PATH = {
 
 let board = {};       // league -> events[]
 
-async function fetchJSON(url){
-  const r = await fetch(url);
+async function fetchJSON(url, opts){
+  const r = await fetch(url, opts);
   if(!r.ok) throw new Error(url + " -> " + r.status);
   return r.json();
 }
@@ -860,7 +862,7 @@ function sunTime(date, lat, lng, isSunrise){
 function wxLayout(w){
   return `<div class="wx-layout">
       <div class="wx-now"><div class="wx-icon">${w.icon}</div>
-        <div><div class="wx-temp">${w.temp}°F</div><div class="wx-cond">${w.cond}</div></div>
+        <div><div class="wx-temp">${w.temp}°F</div><div class="wx-cond">${w.cond}</div><div class="wx-asof">as of ${w.asof}</div></div>
       </div>
       <div class="wx-mid">
       <div class="wx-pairs">
@@ -891,11 +893,43 @@ async function loadWeather(){
      at Matt's direction — one source, no if/then switching). */
   const el = document.getElementById("wxBody");
   try{
-  const pts = await fetchJSON("https://api.weather.gov/points/39.9351,-75.0307");
+  /* cache:"no-store" on every weather fetch: NWS sends long Cache-Control
+     lifetimes (points/stations 24h, forecast ~1h), so a plain fetch can
+     re-render a cached copy on refresh instead of asking the network. */
+  const pts = await fetchJSON("https://api.weather.gov/points/39.9351,-75.0307", {cache: "no-store"});
   const props = pts.properties;
-  const [fcData, stations] = await Promise.all([fetchJSON(props.forecast), fetchJSON(props.observationStations)]);
-  const sid = stations.features[0].properties.stationIdentifier;
-  const obs = (await fetchJSON(`https://api.weather.gov/stations/${sid}/observations/latest`)).properties;
+  const [fcData, stations] = await Promise.all([fetchJSON(props.forecast, {cache: "no-store"}), fetchJSON(props.observationStations, {cache: "no-store"})]);
+  /* Current conditions: take the freshest recent report among the nearest
+     few stations instead of blindly using the closest one — KPNE reports
+     only hourly and sometimes late, while KPHL reports every ~5 minutes.
+     The list URL's start window changes on every load, so no cache layer
+     can hand back a stale copy of it either. */
+  const start = new Date(Date.now() - 3 * 3600 * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+  const sids = stations.features.slice(0, 4).map(f => f.properties.stationIdentifier);
+  const lists = await Promise.all(sids.map(async sid => {
+    try{
+      const j = await fetchJSON(`https://api.weather.gov/stations/${sid}/observations?start=${start}&limit=5`, {cache: "no-store"});
+      return (j.features || []).map(f => f.properties).filter(p => p.temperature && p.temperature.value != null);
+    }catch(e){ return []; }
+  }));
+  let obs = null, obsList = [];
+  for(const list of lists){
+    if(list.length && (!obs || list[0].timestamp > obs.timestamp)){ obs = list[0]; obsList = list; }
+  }
+  if(!obs) throw new Error("no recent observations");
+  /* The newest report (often the hourly summary) can carry an empty
+     condition string; borrow the wording from the freshest report that
+     has one, preferring the same station's reports. */
+  let condText = obs.textDescription || "";
+  if(!condText){
+    const pools = [obsList, ...lists.filter(l => l !== obsList)];
+    outer: for(const pool of pools){
+      for(const p of pool){
+        if(p.textDescription){ condText = p.textDescription; break outer; }
+      }
+    }
+    if(!condText && fcData.properties.periods && fcData.properties.periods[0]) condText = fcData.properties.periods[0].shortForecast || "";
+  }
   const cToF = c => Math.round(c * 9 / 5 + 32);
   const tempC = obs.temperature.value;
   const feelsC = (obs.heatIndex && obs.heatIndex.value != null) ? obs.heatIndex.value
@@ -924,7 +958,7 @@ async function loadWeather(){
   const now = new Date();
   const sr = sunTime(now, 39.9351, -75.0307, true), ss = sunTime(now, 39.9351, -75.0307, false);
   el.innerHTML = wxLayout({
-    icon: nwsIcon(obs.textDescription), cond: obs.textDescription || "—",
+    icon: nwsIcon(condText), cond: condText || "—", asof: fmtClock(obs.timestamp),
     temp: cToF(tempC), feels: cToF(feelsC), humidity: Math.round(obs.relativeHumidity.value || 0),
     wind: `${windMph} mph ${windDir}`,
     hi: today.hi == null ? "—" : today.hi, lo: today.lo == null ? "—" : today.lo,
