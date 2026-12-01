@@ -839,6 +839,117 @@ function wxInfo(code, isDay){
   return m[code] || ["Conditions unavailable","🌡️"];
 }
 
+function nwsIcon(text){
+  const t = (text || "").toLowerCase();
+  if(t.includes("thunder")) return "⛈️";
+  if(t.includes("snow") || t.includes("blizzard") || t.includes("flurr")) return "🌨️";
+  if(t.includes("drizzle")) return "🌦️";
+  if(t.includes("rain") || t.includes("shower")) return "🌧️";
+  if(t.includes("fog") || t.includes("haze")) return "🌫️";
+  if(t.includes("partly") || t.includes("mostly sunny") || t.includes("mostly clear")) return "⛅";
+  if(t.includes("cloudy") || t.includes("overcast")) return "☁️";
+  if(t.includes("clear") || t.includes("sunny")) return "☀️";
+  return "🌡️";
+}
+
+/* Sunrise/sunset from the standard solar almanac algorithm (accurate to a few
+   minutes) — the NWS forecast feed carries no sun times. */
+function sunTime(date, lat, lng, isSunrise){
+  const rad = Math.PI / 180, zenith = 90.833 * rad;
+  const start = Date.UTC(date.getFullYear(), 0, 0);
+  const N = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 86400000);
+  const lngHour = lng / 15;
+  const t = N + ((isSunrise ? 6 : 18) - lngHour) / 24;
+  const M = (0.9856 * t - 3.289) % 360;
+  let L = (M + 1.916 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad) + 282.634) % 360;
+  if(L < 0) L += 360;
+  let RA = Math.atan(0.91764 * Math.tan(L * rad)) / rad;
+  if(RA < 0) RA += 360;
+  RA += (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90);
+  RA /= 15;
+  const sinDec = 0.39782 * Math.sin(L * rad), cosDec = Math.cos(Math.asin(sinDec));
+  const cosH = (Math.cos(zenith) - sinDec * Math.sin(lat * rad)) / (cosDec * Math.cos(lat * rad));
+  if(cosH > 1 || cosH < -1) return null;
+  let H = Math.acos(cosH) / rad;
+  if(isSunrise) H = 360 - H;
+  H /= 15;
+  let UT = (H + RA - 0.06571 * t - 6.622 - lngHour) % 24;
+  if(UT < 0) UT += 24;
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) + UT * 3600000);
+}
+
+function wxLayout(w){
+  return `<div class="wx-layout">
+      <div class="wx-now"><div class="wx-icon">${w.icon}</div>
+        <div><div class="wx-temp">${w.temp}°F</div><div class="wx-cond">${w.cond}</div></div>
+      </div>
+      <div class="wx-mid">
+      <div class="wx-pairs">
+        <div class="wx-pair-row">
+          <div class="wx-pair"><div class="k">High</div><div class="v">${w.hi}°</div></div>
+          <div class="wx-pair"><div class="k">Low</div><div class="v">${w.lo}°</div></div>
+        </div>
+        <div class="wx-pair-row">
+          <div class="wx-pair"><div class="k">Sunrise</div><div class="v">${w.sunrise}</div></div>
+          <div class="wx-pair"><div class="k">Sunset</div><div class="v">${w.sunset}</div></div>
+        </div>
+        <div class="wx-pair-row">
+          <div class="wx-pair"><div class="k">Feels like</div><div class="v">${w.feels}°F</div></div>
+          <div class="wx-pair"><div class="k">Humidity</div><div class="v">${w.humidity}%</div></div>
+        </div>
+        <div class="wx-pair-row">
+          <div class="wx-pair"><div class="k">Wind</div><div class="v">${w.wind}</div></div>
+          <div class="wx-pair"><div class="k">Precip</div><div class="v">${w.precip}</div></div>
+        </div>
+      </div>
+      </div>
+      <div class="wx-fc">${w.fc}</div></div>`;
+}
+
+async function loadWeatherNWS(el){
+  /* Fallback: National Weather Service (api.weather.gov) — keyless, CORS-open. */
+  const pts = await fetchJSON("https://api.weather.gov/points/39.9351,-75.0307");
+  const props = pts.properties;
+  const [fcData, stations] = await Promise.all([fetchJSON(props.forecast), fetchJSON(props.observationStations)]);
+  const sid = stations.features[0].properties.stationIdentifier;
+  const obs = (await fetchJSON(`https://api.weather.gov/stations/${sid}/observations/latest`)).properties;
+  const cToF = c => Math.round(c * 9 / 5 + 32);
+  const tempC = obs.temperature.value;
+  const feelsC = (obs.heatIndex && obs.heatIndex.value != null) ? obs.heatIndex.value
+    : (obs.windChill && obs.windChill.value != null) ? obs.windChill.value : tempC;
+  const dirs = ["N","NE","E","SE","S","SW","W","NW"];
+  const windDir = dirs[Math.round((obs.windDirection.value || 0) / 45) % 8];
+  const windMph = Math.round((obs.windSpeed.value || 0) * 0.621371);
+  const byDate = new Map();
+  for(const per of fcData.properties.periods){
+    const key = per.startTime.slice(0, 10);
+    if(!byDate.has(key)) byDate.set(key, {hi: null, lo: null, precip: null, cond: "", icon: ""});
+    const d = byDate.get(key);
+    if(per.isDaytime){ d.hi = per.temperature; if(!d.cond){ d.cond = per.shortForecast; d.icon = nwsIcon(per.shortForecast); } }
+    else if(d.lo == null) d.lo = per.temperature;
+    const pp = per.probabilityOfPrecipitation && per.probabilityOfPrecipitation.value;
+    if(pp != null) d.precip = d.precip == null ? pp : Math.max(d.precip, pp);
+  }
+  const days = [...byDate.entries()].slice(0, 5);
+  const fc = days.map(([dateStr, d], i) => {
+    const day = i === 0 ? "Today" : new Date(dateStr + "T12:00:00").toLocaleDateString([], {weekday:"short"});
+    return `<div class="wx-day"><div class="d">${day}</div><div class="i" title="${d.cond}">${d.icon}</div>`
+      + `<div class="t">${d.hi == null ? "—" : d.hi + "°"} <span class="lo">${d.lo == null ? "" : d.lo + "°"}</span></div>`
+      + `<div class="p">${d.precip == null ? "" : "💧" + d.precip + "%"}</div></div>`;
+  }).join("");
+  const today = days.length ? days[0][1] : {hi: null, lo: null, precip: null};
+  const now = new Date();
+  const sr = sunTime(now, 39.9351, -75.0307, true), ss = sunTime(now, 39.9351, -75.0307, false);
+  el.innerHTML = wxLayout({
+    icon: nwsIcon(obs.textDescription), cond: obs.textDescription || "—",
+    temp: cToF(tempC), feels: cToF(feelsC), humidity: Math.round(obs.relativeHumidity.value || 0),
+    wind: `${windMph} mph ${windDir}`,
+    hi: today.hi == null ? "—" : today.hi, lo: today.lo == null ? "—" : today.lo,
+    sunrise: sr ? fmtClock(sr.toISOString()) : "—", sunset: ss ? fmtClock(ss.toISOString()) : "—",
+    precip: today.precip == null ? "—" : today.precip + "%", fc
+  });
+}
+
 async function loadWeather(){
   const el = document.getElementById("wxBody");
   try{
@@ -855,33 +966,16 @@ async function loadWeather(){
         + `<div class="t">${Math.round(daily.temperature_2m_max[i])}° <span class="lo">${Math.round(daily.temperature_2m_min[i])}°</span></div>`
         + `<div class="p">${p == null ? "" : "💧" + p + "%"}</div></div>`;
     }).join("");
-    el.innerHTML = `<div class="wx-layout">
-      <div class="wx-now"><div class="wx-icon">${icon}</div>
-        <div><div class="wx-temp">${Math.round(c.temperature_2m)}°F</div><div class="wx-cond">${cond}</div></div>
-      </div>
-      <div class="wx-mid">
-      <div class="wx-pairs">
-        <div class="wx-pair-row">
-          <div class="wx-pair"><div class="k">High</div><div class="v">${Math.round(daily.temperature_2m_max[0])}°</div></div>
-          <div class="wx-pair"><div class="k">Low</div><div class="v">${Math.round(daily.temperature_2m_min[0])}°</div></div>
-        </div>
-        <div class="wx-pair-row">
-          <div class="wx-pair"><div class="k">Sunrise</div><div class="v">${fmtClock(daily.sunrise[0])}</div></div>
-          <div class="wx-pair"><div class="k">Sunset</div><div class="v">${fmtClock(daily.sunset[0])}</div></div>
-        </div>
-        <div class="wx-pair-row">
-          <div class="wx-pair"><div class="k">Feels like</div><div class="v">${Math.round(c.apparent_temperature)}°F</div></div>
-          <div class="wx-pair"><div class="k">Humidity</div><div class="v">${c.relative_humidity_2m}%</div></div>
-        </div>
-        <div class="wx-pair-row">
-          <div class="wx-pair"><div class="k">Wind</div><div class="v">${Math.round(c.wind_speed_10m)} mph ${windDir}</div></div>
-          <div class="wx-pair"><div class="k">Precip</div><div class="v">${daily.precipitation_probability_max[0] == null ? "—" : daily.precipitation_probability_max[0] + "%"}</div></div>
-        </div>
-      </div>
-      </div>
-      <div class="wx-fc">${fc}</div></div>`;
+    el.innerHTML = wxLayout({
+      icon, cond, temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature),
+      humidity: c.relative_humidity_2m, wind: `${Math.round(c.wind_speed_10m)} mph ${windDir}`,
+      hi: Math.round(daily.temperature_2m_max[0]), lo: Math.round(daily.temperature_2m_min[0]),
+      sunrise: fmtClock(daily.sunrise[0]), sunset: fmtClock(daily.sunset[0]),
+      precip: daily.precipitation_probability_max[0] == null ? "—" : daily.precipitation_probability_max[0] + "%", fc
+    });
   }catch(e){
-    el.innerHTML = `<div class="empty">Weather is unavailable right now.</div>`;
+    try{ await loadWeatherNWS(el); }
+    catch(e2){ el.innerHTML = `<div class="empty">Weather is unavailable right now.</div>`; }
   }
 }
 
