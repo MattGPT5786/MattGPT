@@ -815,29 +815,8 @@ function renderTicker(){
   track.style.animationDuration = Math.max(25, items.length * 3.5) + "s";
 }
 
-/* ---------- weather: Open-Meteo, Cherry Hill NJ (08003) ---------- */
-const WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=39.9351&longitude=-75.0307"
-  + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day"
-  + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
-  + "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=5";
-
+/* ---------- weather: National Weather Service, Cherry Hill NJ (08003) ---------- */
 const fmtClock = iso => iso ? new Date(iso).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}).replace(/\s?[AP]M/i, m => m.trim().toLowerCase()) : "";
-
-function wxInfo(code, isDay){
-  const m = {
-    0:["Clear sky", isDay ? "☀️" : "🌙"], 1:["Mainly clear", isDay ? "🌤️" : "🌙"],
-    2:["Partly cloudy","⛅"], 3:["Overcast","☁️"], 45:["Fog","🌫️"], 48:["Fog","🌫️"],
-    51:["Light drizzle","🌦️"], 53:["Drizzle","🌦️"], 55:["Drizzle","🌦️"],
-    56:["Freezing drizzle","🌦️"], 57:["Freezing drizzle","🌦️"],
-    61:["Light rain","🌧️"], 63:["Rain","🌧️"], 65:["Heavy rain","🌧️"],
-    66:["Freezing rain","🌧️"], 67:["Freezing rain","🌧️"],
-    71:["Light snow","🌨️"], 73:["Snow","🌨️"], 75:["Heavy snow","🌨️"], 77:["Snow","🌨️"],
-    80:["Light showers","🌦️"], 81:["Showers","🌦️"], 82:["Heavy showers","🌦️"],
-    85:["Snow showers","🌨️"], 86:["Snow showers","🌨️"],
-    95:["Thunderstorm","⛈️"], 96:["Thunderstorm, hail","⛈️"], 99:["Thunderstorm, hail","⛈️"]
-  };
-  return m[code] || ["Conditions unavailable","🌡️"];
-}
 
 function nwsIcon(text){
   const t = (text || "").toLowerCase();
@@ -906,8 +885,12 @@ function wxLayout(w){
       <div class="wx-fc">${w.fc}</div></div>`;
 }
 
-async function loadWeatherNWS(el){
-  /* Fallback: National Weather Service (api.weather.gov) — keyless, CORS-open. */
+async function loadWeather(){
+  /* National Weather Service (api.weather.gov) — keyless, CORS-open. Sole
+     weather source (Dec 1, 2026: Open-Meteo and the fallback chain removed
+     at Matt's direction — one source, no if/then switching). */
+  const el = document.getElementById("wxBody");
+  try{
   const pts = await fetchJSON("https://api.weather.gov/points/39.9351,-75.0307");
   const props = pts.properties;
   const [fcData, stations] = await Promise.all([fetchJSON(props.forecast), fetchJSON(props.observationStations)]);
@@ -948,36 +931,11 @@ async function loadWeatherNWS(el){
     sunrise: sr ? fmtClock(sr.toISOString()) : "—", sunset: ss ? fmtClock(ss.toISOString()) : "—",
     precip: today.precip == null ? "—" : today.precip + "%", fc
   });
-}
-
-async function loadWeather(){
-  const el = document.getElementById("wxBody");
-  try{
-    const d = await fetchJSON(WX_URL);
-    const c = d.current, daily = d.daily;
-    const [cond, icon] = wxInfo(c.weather_code, c.is_day === 1);
-    const dirs = ["N","NE","E","SE","S","SW","W","NW"];
-    const windDir = dirs[Math.round((c.wind_direction_10m || 0) / 45) % 8];
-    const fc = daily.time.map((dateStr, i) => {
-      const [fCond, fIcon] = wxInfo(daily.weather_code[i], true);
-      const day = i === 0 ? "Today" : new Date(dateStr + "T12:00:00").toLocaleDateString([], {weekday:"short"});
-      const p = daily.precipitation_probability_max[i];
-      return `<div class="wx-day"><div class="d">${day}</div><div class="i" title="${fCond}">${fIcon}</div>`
-        + `<div class="t">${Math.round(daily.temperature_2m_max[i])}° <span class="lo">${Math.round(daily.temperature_2m_min[i])}°</span></div>`
-        + `<div class="p">${p == null ? "" : "💧" + p + "%"}</div></div>`;
-    }).join("");
-    el.innerHTML = wxLayout({
-      icon, cond, temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature),
-      humidity: c.relative_humidity_2m, wind: `${Math.round(c.wind_speed_10m)} mph ${windDir}`,
-      hi: Math.round(daily.temperature_2m_max[0]), lo: Math.round(daily.temperature_2m_min[0]),
-      sunrise: fmtClock(daily.sunrise[0]), sunset: fmtClock(daily.sunset[0]),
-      precip: daily.precipitation_probability_max[0] == null ? "—" : daily.precipitation_probability_max[0] + "%", fc
-    });
   }catch(e){
-    try{ await loadWeatherNWS(el); }
-    catch(e2){ el.innerHTML = `<div class="empty">Weather is unavailable right now.</div>`; }
+    el.innerHTML = `<div class="empty">Weather is unavailable right now.</div>`;
   }
 }
+
 
 
 /* ---------- markets (CNBC: CORS-open quotes + daily bars) ---------- */
